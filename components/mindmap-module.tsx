@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useRef, useEffect, useCallback, ReactNode } from 'react'
-import { ChevronDown, ChevronRight, GripVertical, RotateCcw } from 'lucide-react'
+import { ChevronDown, GripVertical, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useCanvas } from './infinite-canvas'
 
 interface Position {
   x: number
@@ -21,8 +22,7 @@ interface MindmapModuleProps {
 }
 
 const GRID_SIZE = 20
-const SNAP_THRESHOLD = 10
-const ALIGNMENT_THRESHOLD = 15
+const ALIGNMENT_THRESHOLD = 8
 
 // Snap value to grid
 const snapToGrid = (value: number): number => {
@@ -39,218 +39,229 @@ export function MindmapModule({
   accentColor = '#00ff88',
   className = ''
 }: MindmapModuleProps) {
+  const { zoom, getCanvasPoint, getAllModulePositions, registerModule, unregisterModule } = useCanvas()
+  
   const [position, setPosition] = useState<Position>(defaultPosition)
-  const [targetPosition, setTargetPosition] = useState<Position>(defaultPosition)
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
   const [isDragging, setIsDragging] = useState(false)
-  const [dragOffset, setDragOffset] = useState<Position>({ x: 0, y: 0 })
-  const [showAlignmentGuides, setShowAlignmentGuides] = useState<{
-    horizontal: number | null
-    vertical: number | null
-  }>({ horizontal: null, vertical: null })
-  const moduleRef = useRef<HTMLDivElement>(null)
-  const [isLoaded, setIsLoaded] = useState(false)
-  const animationRef = useRef<number | null>(null)
+  const [alignmentGuides, setAlignmentGuides] = useState<{
+    horizontal: number[]
+    vertical: number[]
+  }>({ horizontal: [], vertical: [] })
   
-  // Smooth position animation
-  useEffect(() => {
-    if (isDragging) return
-    
-    const animate = () => {
-      setPosition(prev => {
-        const diffX = targetPosition.x - prev.x
-        const diffY = targetPosition.y - prev.y
-        
-        if (Math.abs(diffX) < 0.5 && Math.abs(diffY) < 0.5) {
-          return targetPosition
-        }
-        
-        return {
-          x: prev.x + diffX * 0.2,
-          y: prev.y + diffY * 0.2
-        }
-      })
-      
-      animationRef.current = requestAnimationFrame(animate)
-    }
-    
-    animationRef.current = requestAnimationFrame(animate)
-    return () => {
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current)
-      }
-    }
-  }, [targetPosition, isDragging])
+  const moduleRef = useRef<HTMLDivElement>(null)
+  const dragStartRef = useRef<{ mouseX: number; mouseY: number; posX: number; posY: number } | null>(null)
+  const [isLoaded, setIsLoaded] = useState(false)
 
-  // Load saved state from localStorage
+  // Register module for alignment detection
+  useEffect(() => {
+    registerModule(id, moduleRef.current)
+    return () => unregisterModule(id)
+  }, [id, registerModule, unregisterModule])
+
+  // Load saved state
   useEffect(() => {
     const savedPosition = localStorage.getItem(`mindmap-position-${id}`)
     const savedExpanded = localStorage.getItem(`mindmap-expanded-${id}`)
     
     if (savedPosition) {
       try {
-        const pos = JSON.parse(savedPosition)
-        setPosition(pos)
-        setTargetPosition(pos)
-      } catch {
-        // Use default position
-      }
+        setPosition(JSON.parse(savedPosition))
+      } catch { /* use default */ }
     }
-    
     if (savedExpanded !== null) {
       setIsExpanded(savedExpanded === 'true')
     }
-    
     setIsLoaded(true)
   }, [id])
   
-  // Save state to localStorage (debounced)
+  // Save state (debounced)
   useEffect(() => {
-    if (!isLoaded) return
-    
+    if (!isLoaded || isDragging) return
     const timeout = setTimeout(() => {
-      localStorage.setItem(`mindmap-position-${id}`, JSON.stringify(targetPosition))
+      localStorage.setItem(`mindmap-position-${id}`, JSON.stringify(position))
       localStorage.setItem(`mindmap-expanded-${id}`, isExpanded.toString())
-    }, 100)
-    
+    }, 200)
     return () => clearTimeout(timeout)
-  }, [targetPosition, isExpanded, id, isLoaded])
+  }, [position, isExpanded, id, isLoaded, isDragging])
 
-  // Find alignment with other modules
+  // Find alignments with other modules
   const findAlignments = useCallback((x: number, y: number) => {
-    const modules = document.querySelectorAll('[data-module-id]')
-    let horizontalAlign: number | null = null
-    let verticalAlign: number | null = null
+    const modules = getAllModulePositions()
+    const horizontal: number[] = []
+    const vertical: number[] = []
+    const moduleRect = moduleRef.current?.getBoundingClientRect()
+    const width = moduleRect ? moduleRect.width / zoom : 280
+    const height = moduleRect ? moduleRect.height / zoom : 100
     
-    modules.forEach(module => {
-      const moduleId = module.getAttribute('data-module-id')
-      if (moduleId === id) return
+    modules.forEach(mod => {
+      if (mod.id === id) return
       
-      const rect = module.getBoundingClientRect()
-      const parentRect = module.parentElement?.getBoundingClientRect()
-      if (!parentRect) return
+      // Horizontal alignment (top-to-top, top-to-bottom, bottom-to-bottom, center)
+      const alignments = [
+        { source: y, target: mod.y },
+        { source: y, target: mod.y + mod.height },
+        { source: y + height, target: mod.y },
+        { source: y + height, target: mod.y + mod.height },
+        { source: y + height / 2, target: mod.y + mod.height / 2 }
+      ]
       
-      // Get the module's position relative to canvas
-      const moduleX = rect.left - parentRect.left
-      const moduleY = rect.top - parentRect.top
+      alignments.forEach(a => {
+        if (Math.abs(a.source - a.target) < ALIGNMENT_THRESHOLD) {
+          horizontal.push(a.target)
+        }
+      })
       
-      // Check horizontal alignment (top edges)
-      if (Math.abs(y - moduleY) < ALIGNMENT_THRESHOLD) {
-        horizontalAlign = moduleY
-      }
+      // Vertical alignment (left-to-left, left-to-right, right-to-right, center)
+      const vAlignments = [
+        { source: x, target: mod.x },
+        { source: x, target: mod.x + mod.width },
+        { source: x + width, target: mod.x },
+        { source: x + width, target: mod.x + mod.width },
+        { source: x + width / 2, target: mod.x + mod.width / 2 }
+      ]
       
-      // Check vertical alignment (left edges)
-      if (Math.abs(x - moduleX) < ALIGNMENT_THRESHOLD) {
-        verticalAlign = moduleX
-      }
+      vAlignments.forEach(a => {
+        if (Math.abs(a.source - a.target) < ALIGNMENT_THRESHOLD) {
+          vertical.push(a.target)
+        }
+      })
     })
     
-    return { horizontal: horizontalAlign, vertical: verticalAlign }
-  }, [id])
+    return { horizontal: [...new Set(horizontal)], vertical: [...new Set(vertical)] }
+  }, [id, zoom, getAllModulePositions])
+
+  // Apply alignment snapping
+  const applyAlignment = useCallback((x: number, y: number) => {
+    const modules = getAllModulePositions()
+    const moduleRect = moduleRef.current?.getBoundingClientRect()
+    const width = moduleRect ? moduleRect.width / zoom : 280
+    const height = moduleRect ? moduleRect.height / zoom : 100
+    
+    let snappedX = x
+    let snappedY = y
+    
+    modules.forEach(mod => {
+      if (mod.id === id) return
+      
+      // Snap Y (horizontal alignment)
+      const yAligns = [
+        { source: y, target: mod.y, offset: 0 },
+        { source: y, target: mod.y + mod.height, offset: 0 },
+        { source: y + height, target: mod.y, offset: -height },
+        { source: y + height, target: mod.y + mod.height, offset: -height }
+      ]
+      
+      yAligns.forEach(a => {
+        if (Math.abs(a.source - a.target) < ALIGNMENT_THRESHOLD) {
+          snappedY = a.target + a.offset
+        }
+      })
+      
+      // Snap X (vertical alignment)
+      const xAligns = [
+        { source: x, target: mod.x, offset: 0 },
+        { source: x, target: mod.x + mod.width, offset: 0 },
+        { source: x + width, target: mod.x, offset: -width },
+        { source: x + width, target: mod.x + mod.width, offset: -width }
+      ]
+      
+      xAligns.forEach(a => {
+        if (Math.abs(a.source - a.target) < ALIGNMENT_THRESHOLD) {
+          snappedX = a.target + a.offset
+        }
+      })
+    })
+    
+    return { x: snappedX, y: snappedY }
+  }, [id, zoom, getAllModulePositions])
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    if (moduleRef.current) {
-      e.preventDefault()
-      e.stopPropagation()
-      
-      const rect = moduleRef.current.getBoundingClientRect()
-      setDragOffset({
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top
-      })
-      setIsDragging(true)
+    e.preventDefault()
+    e.stopPropagation()
+    
+    dragStartRef.current = {
+      mouseX: e.clientX,
+      mouseY: e.clientY,
+      posX: position.x,
+      posY: position.y
     }
-  }, [])
-  
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    if (moduleRef.current && e.touches[0]) {
-      e.stopPropagation()
-      
-      const rect = moduleRef.current.getBoundingClientRect()
-      setDragOffset({
-        x: e.touches[0].clientX - rect.left,
-        y: e.touches[0].clientY - rect.top
-      })
-      setIsDragging(true)
-    }
-  }, [])
-  
-  useEffect(() => {
-    if (!isDragging) return
+    setIsDragging(true)
+  }, [position])
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const parent = moduleRef.current?.parentElement
-      if (!parent) return
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    if (!e.touches[0]) return
+    e.stopPropagation()
+    
+    dragStartRef.current = {
+      mouseX: e.touches[0].clientX,
+      mouseY: e.touches[0].clientY,
+      posX: position.x,
+      posY: position.y
+    }
+    setIsDragging(true)
+  }, [position])
+
+  useEffect(() => {
+    if (!isDragging || !dragStartRef.current) return
+
+    const handleMove = (clientX: number, clientY: number) => {
+      const start = dragStartRef.current!
       
-      const parentRect = parent.getBoundingClientRect()
-      let newX = e.clientX - parentRect.left - dragOffset.x
-      let newY = e.clientY - parentRect.top - dragOffset.y
+      // Calculate delta in screen space, then convert to canvas space
+      const deltaX = (clientX - start.mouseX) / zoom
+      const deltaY = (clientY - start.mouseY) / zoom
       
-      // Find alignments
-      const alignments = findAlignments(newX, newY)
-      setShowAlignmentGuides(alignments)
+      let newX = start.posX + deltaX
+      let newY = start.posY + deltaY
       
       // Apply alignment snapping
-      if (alignments.horizontal !== null) {
-        newY = alignments.horizontal
-      }
-      if (alignments.vertical !== null) {
-        newX = alignments.vertical
-      }
+      const aligned = applyAlignment(newX, newY)
+      newX = aligned.x
+      newY = aligned.y
       
-      // Direct update for smooth dragging
+      // Find and show alignment guides
+      const guides = findAlignments(newX, newY)
+      setAlignmentGuides(guides)
+      
       setPosition({ x: newX, y: newY })
-      setTargetPosition({ x: newX, y: newY })
+    }
+    
+    const handleMouseMove = (e: MouseEvent) => {
+      handleMove(e.clientX, e.clientY)
     }
     
     const handleTouchMove = (e: TouchEvent) => {
-      if (!e.touches[0]) return
-      
-      const parent = moduleRef.current?.parentElement
-      if (!parent) return
-      
-      const parentRect = parent.getBoundingClientRect()
-      let newX = e.touches[0].clientX - parentRect.left - dragOffset.x
-      let newY = e.touches[0].clientY - parentRect.top - dragOffset.y
-      
-      // Find alignments
-      const alignments = findAlignments(newX, newY)
-      setShowAlignmentGuides(alignments)
-      
-      // Apply alignment snapping
-      if (alignments.horizontal !== null) {
-        newY = alignments.horizontal
+      if (e.touches[0]) {
+        e.preventDefault()
+        handleMove(e.touches[0].clientX, e.touches[0].clientY)
       }
-      if (alignments.vertical !== null) {
-        newX = alignments.vertical
-      }
-      
-      setPosition({ x: newX, y: newY })
-      setTargetPosition({ x: newX, y: newY })
     }
     
     const handleEnd = () => {
-      // Snap to grid on release
-      const snappedX = snapToGrid(position.x)
-      const snappedY = snapToGrid(position.y)
-      setTargetPosition({ x: snappedX, y: snappedY })
+      // Final snap to grid
+      setPosition(prev => ({
+        x: snapToGrid(prev.x),
+        y: snapToGrid(prev.y)
+      }))
       setIsDragging(false)
-      setShowAlignmentGuides({ horizontal: null, vertical: null })
+      setAlignmentGuides({ horizontal: [], vertical: [] })
+      dragStartRef.current = null
     }
     
-    document.addEventListener('mousemove', handleMouseMove, { passive: true })
-    document.addEventListener('mouseup', handleEnd)
-    document.addEventListener('touchmove', handleTouchMove, { passive: false })
-    document.addEventListener('touchend', handleEnd)
+    window.addEventListener('mousemove', handleMouseMove)
+    window.addEventListener('mouseup', handleEnd)
+    window.addEventListener('touchmove', handleTouchMove, { passive: false })
+    window.addEventListener('touchend', handleEnd)
     
     return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleEnd)
-      document.removeEventListener('touchmove', handleTouchMove)
-      document.removeEventListener('touchend', handleEnd)
+      window.removeEventListener('mousemove', handleMouseMove)
+      window.removeEventListener('mouseup', handleEnd)
+      window.removeEventListener('touchmove', handleTouchMove)
+      window.removeEventListener('touchend', handleEnd)
     }
-  }, [isDragging, dragOffset, findAlignments, position.x, position.y])
-  
+  }, [isDragging, zoom, findAlignments, applyAlignment])
+
   const toggleExpanded = useCallback((e: React.MouseEvent) => {
     e.stopPropagation()
     setIsExpanded(prev => !prev)
@@ -258,60 +269,72 @@ export function MindmapModule({
   
   const handleReset = useCallback((e: React.MouseEvent) => {
     e.stopPropagation()
-    setTargetPosition(defaultPosition)
+    setPosition(defaultPosition)
     setIsExpanded(defaultExpanded)
     localStorage.removeItem(`mindmap-position-${id}`)
     localStorage.removeItem(`mindmap-expanded-${id}`)
   }, [defaultPosition, defaultExpanded, id])
-  
+
   return (
     <>
       {/* Alignment Guides */}
-      {isDragging && showAlignmentGuides.horizontal !== null && (
+      {isDragging && alignmentGuides.horizontal.map((y, i) => (
         <div 
-          className="absolute left-0 right-0 h-px bg-[#00ff88]/50 pointer-events-none z-[100]"
-          style={{ top: showAlignmentGuides.horizontal }}
+          key={`h-${i}`}
+          className="absolute pointer-events-none z-[100]"
+          style={{
+            left: -5000,
+            width: 10000,
+            top: y,
+            height: 1,
+            background: `linear-gradient(90deg, transparent, ${accentColor}80, transparent)`
+          }}
         />
-      )}
-      {isDragging && showAlignmentGuides.vertical !== null && (
+      ))}
+      {isDragging && alignmentGuides.vertical.map((x, i) => (
         <div 
-          className="absolute top-0 bottom-0 w-px bg-[#00ff88]/50 pointer-events-none z-[100]"
-          style={{ left: showAlignmentGuides.vertical }}
+          key={`v-${i}`}
+          className="absolute pointer-events-none z-[100]"
+          style={{
+            top: -5000,
+            height: 10000,
+            left: x,
+            width: 1,
+            background: `linear-gradient(180deg, transparent, ${accentColor}80, transparent)`
+          }}
         />
-      )}
+      ))}
       
       <div
         ref={moduleRef}
         data-module-id={id}
         className={cn(
-          "absolute bg-background/98 border backdrop-blur-md select-none",
-          isDragging ? 'z-[60] cursor-grabbing' : 'z-10 cursor-default',
+          "absolute bg-background/98 border backdrop-blur-md select-none rounded-sm",
+          isDragging ? 'z-[60]' : 'z-10',
           className
         )}
         style={{
           left: position.x,
           top: position.y,
-          borderColor: accentColor,
+          borderColor: isDragging ? accentColor : `${accentColor}60`,
           boxShadow: isDragging 
-            ? `0 8px 32px ${accentColor}30, 0 0 0 1px ${accentColor}60` 
-            : `0 2px 8px rgba(0,0,0,0.3)`,
+            ? `0 8px 32px ${accentColor}25, 0 0 0 1px ${accentColor}` 
+            : `0 2px 12px rgba(0,0,0,0.4)`,
           transform: isDragging ? 'scale(1.02)' : 'scale(1)',
-          transition: isDragging ? 'box-shadow 0.15s ease, transform 0.15s ease' : 'box-shadow 0.2s ease, transform 0.2s ease'
+          transition: isDragging ? 'none' : 'box-shadow 0.2s ease, transform 0.15s ease, border-color 0.2s ease'
         }}
       >
-        {/* Header - Drag Handle */}
+        {/* Header */}
         <div 
           className="flex items-center gap-2 px-3 py-2 border-b cursor-grab active:cursor-grabbing"
           style={{ 
-            borderColor: `${accentColor}40`, 
+            borderColor: `${accentColor}30`, 
             backgroundColor: `${accentColor}08` 
           }}
           onMouseDown={handleMouseDown}
           onTouchStart={handleTouchStart}
         >
-          <GripVertical 
-            className="w-3 h-3 text-muted-foreground/60 flex-shrink-0" 
-          />
+          <GripVertical className="w-3 h-3 text-muted-foreground/50 flex-shrink-0" />
           
           <button
             onClick={toggleExpanded}
@@ -343,23 +366,23 @@ export function MindmapModule({
           
           <button
             onClick={handleReset}
-            className="p-1 text-muted-foreground/50 hover:text-foreground transition-colors flex-shrink-0"
+            className="p-1 text-muted-foreground/40 hover:text-foreground transition-colors flex-shrink-0"
             title="Reset position"
           >
             <RotateCcw className="w-3 h-3" />
           </button>
         </div>
         
-        {/* Content - Animated expand/collapse */}
+        {/* Content */}
         <div
           className="overflow-hidden"
           style={{
-            maxHeight: isExpanded ? '800px' : '0px',
+            maxHeight: isExpanded ? '600px' : '0px',
             opacity: isExpanded ? 1 : 0,
-            transition: 'max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease'
+            transition: 'max-height 0.25s ease-out, opacity 0.2s ease'
           }}
         >
-          <div className="p-4">
+          <div className="p-3">
             {children}
           </div>
         </div>

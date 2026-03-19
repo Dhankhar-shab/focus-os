@@ -142,3 +142,14 @@
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* Smooth zoom transitions */
+.canvas-transform {
+  will-change: transform;
+  transform-style: preserve-3d;
+}
+
+/* Module hover effect */
+.module-hover:hover {
+  border-color: currentColor !important;
+}

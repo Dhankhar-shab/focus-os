@@ -5,6 +5,7 @@ import { Task, Progress } from '@/lib/types'
 import { ProgressBar } from './progress-bar'
 import { TaskItem } from './task-item'
 import { TimeDisplay } from './time-display'
+import { DraggableModule } from './draggable-module'
 import Link from 'next/link'
 
 const fetcher = (url: string) => fetch(url).then(res => res.json())
@@ -48,113 +49,156 @@ export function LockScreen() {
   const isComplete = (progress?.percent ?? 0) === 100
   
   return (
-    <div className="min-h-screen pegboard-bg">
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-xs tracking-[0.3em] text-muted-foreground mb-1">
+    <div className="min-h-screen pegboard-bg relative overflow-hidden">
+      {/* Header Bar */}
+      <div className="fixed top-0 left-0 right-0 z-40 bg-background/90 backdrop-blur-sm border-b border-border px-4 py-3">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <h1 className="text-xs tracking-[0.3em] text-muted-foreground">
             FOCUS OS v1.0
           </h1>
-          <div className="h-[1px] bg-border" />
-        </div>
-        
-        {/* Time Display */}
-        <TimeDisplay />
-        
-        {/* Completion State */}
-        {isComplete && (
-          <div className="mb-8 p-6 border border-[#00ff88] bg-[#00ff88]/5 text-center">
-            <p className="text-[#00ff88] text-2xl font-bold tracking-wider">
-              ALL TASKS COMPLETE
-            </p>
-            <p className="text-muted-foreground text-sm mt-2">
-              Day logged. Well done.
-            </p>
+          <div className="flex items-center gap-4">
+            {planningWindow?.open && (
+              <Link 
+                href="/plan"
+                className="text-[10px] tracking-wider text-[#ffaa00] hover:text-[#ffaa00]/80 transition-colors uppercase"
+              >
+                [PLANNING OPEN]
+              </Link>
+            )}
+            {isUnlocked && !isComplete && (
+              <Link 
+                href="/library"
+                className="text-[10px] tracking-wider text-[#00ff88] hover:text-[#00ff88]/80 transition-colors uppercase"
+              >
+                [LIBRARY UNLOCKED]
+              </Link>
+            )}
           </div>
-        )}
-        
-        {/* Progress Bar */}
-        <div className="mb-8">
+        </div>
+      </div>
+
+      {/* Draggable Modules Container */}
+      <div className="relative w-full h-screen pt-12">
+        {/* Clock Module */}
+        <DraggableModule
+          id="clock"
+          title="SYSTEM CLOCK"
+          defaultPosition={{ x: 40, y: 80 }}
+          className="w-80"
+        >
+          <TimeDisplay />
+          
+          {/* Completion State */}
+          {isComplete && (
+            <div className="mt-4 p-4 border border-[#00ff88] bg-[#00ff88]/5 text-center">
+              <p className="text-[#00ff88] text-lg font-bold tracking-wider">
+                ALL TASKS COMPLETE
+              </p>
+              <p className="text-muted-foreground text-xs mt-1">
+                Day logged. Well done.
+              </p>
+            </div>
+          )}
+          
+          {/* Lock indicator */}
+          {!isUnlocked && tasks && tasks.length > 0 && (
+            <div className="mt-4 p-3 border border-destructive bg-destructive/5 text-center">
+              <p className="text-destructive text-xs font-bold tracking-wider">
+                SYSTEM LOCKED
+              </p>
+              <p className="text-muted-foreground text-[10px] mt-1">
+                Complete 70% to unlock library
+              </p>
+            </div>
+          )}
+        </DraggableModule>
+
+        {/* Progress Module */}
+        <DraggableModule
+          id="progress"
+          title="PROGRESS TRACKER"
+          defaultPosition={{ x: 40, y: 340 }}
+          className="w-96"
+        >
           <ProgressBar 
             percent={progress?.percent ?? 0}
             total={progress?.total ?? 0}
             completed={progress?.completed ?? 0}
           />
-        </div>
-        
-        {/* Unlock Link */}
-        {isUnlocked && !isComplete && (
-          <div className="mb-8">
-            <Link 
-              href="/library"
-              className="block w-full py-4 border border-[#00ff88] text-[#00ff88] text-center font-bold uppercase tracking-wider hover:bg-[#00ff88]/10 transition-colors"
-            >
-              → OPEN STUDY LIBRARY
-            </Link>
+        </DraggableModule>
+
+        {/* Task List Module */}
+        <DraggableModule
+          id="tasks"
+          title="TODAY'S OBJECTIVES"
+          defaultPosition={{ x: 460, y: 80 }}
+          className="w-[480px] max-h-[calc(100vh-140px)] overflow-hidden flex flex-col"
+        >
+          <div className="overflow-y-auto max-h-[calc(100vh-220px)] space-y-2 pr-1">
+            {!tasks ? (
+              <div className="p-8 text-center text-muted-foreground">
+                LOADING...
+              </div>
+            ) : tasks.length === 0 ? (
+              <div className="p-8 text-center border border-dashed border-border">
+                <p className="text-muted-foreground mb-2">NO TASKS FOR TODAY</p>
+                <p className="text-xs text-muted-foreground">
+                  Use the planning window (9 PM - 11 PM) to add tasks
+                </p>
+              </div>
+            ) : (
+              tasks.map(task => (
+                <TaskItem 
+                  key={task.id} 
+                  task={task}
+                  onComplete={handleComplete}
+                  onFail={handleFail}
+                />
+              ))
+            )}
           </div>
-        )}
-        
-        {/* Planning Window Link */}
-        {planningWindow?.open && (
-          <div className="mb-8">
-            <Link 
-              href="/plan"
-              className="block w-full py-4 border border-[#ffaa00] text-[#ffaa00] text-center font-bold uppercase tracking-wider hover:bg-[#ffaa00]/10 transition-colors"
-            >
-              → PLANNING WINDOW OPEN (9 PM - 11 PM)
-            </Link>
+        </DraggableModule>
+
+        {/* Quick Links Module */}
+        <DraggableModule
+          id="links"
+          title="QUICK ACCESS"
+          defaultPosition={{ x: 40, y: 520 }}
+          className="w-80"
+        >
+          <div className="space-y-2">
+            {planningWindow?.open && (
+              <Link 
+                href="/plan"
+                className="block w-full py-3 border border-[#ffaa00] text-[#ffaa00] text-center text-sm font-bold uppercase tracking-wider hover:bg-[#ffaa00]/10 transition-colors"
+              >
+                OPEN PLANNING
+              </Link>
+            )}
+            {isUnlocked && (
+              <Link 
+                href="/library"
+                className="block w-full py-3 border border-[#00ff88] text-[#00ff88] text-center text-sm font-bold uppercase tracking-wider hover:bg-[#00ff88]/10 transition-colors"
+              >
+                STUDY LIBRARY
+              </Link>
+            )}
+            {!planningWindow?.open && !isUnlocked && (
+              <div className="p-4 text-center border border-dashed border-border">
+                <p className="text-muted-foreground text-xs">
+                  NO ACTIONS AVAILABLE
+                </p>
+              </div>
+            )}
           </div>
-        )}
-        
-        {/* Task List */}
-        <div className="mb-4">
-          <h2 className="text-xs tracking-[0.2em] text-muted-foreground mb-4">
-            TODAY&apos;S OBJECTIVES
-          </h2>
-        </div>
-        
-        <div className="space-y-2">
-          {!tasks ? (
-            <div className="p-8 text-center text-muted-foreground">
-              LOADING...
-            </div>
-          ) : tasks.length === 0 ? (
-            <div className="p-8 text-center border border-dashed border-border">
-              <p className="text-muted-foreground mb-2">NO TASKS FOR TODAY</p>
-              <p className="text-xs text-muted-foreground">
-                Use the planning window (9 PM - 11 PM) to add tasks for tomorrow
-              </p>
-            </div>
-          ) : (
-            tasks.map(task => (
-              <TaskItem 
-                key={task.id} 
-                task={task}
-                onComplete={handleComplete}
-                onFail={handleFail}
-              />
-            ))
-          )}
-        </div>
-        
-        {/* Lock indicator */}
-        {!isUnlocked && tasks && tasks.length > 0 && (
-          <div className="mt-8 p-4 border border-destructive bg-destructive/5 text-center">
-            <p className="text-destructive text-sm font-bold tracking-wider">
-              SYSTEM LOCKED
-            </p>
-            <p className="text-muted-foreground text-xs mt-1">
-              Complete at least 70% of tasks to unlock study library
-            </p>
-          </div>
-        )}
-        
-        {/* Footer */}
-        <div className="mt-12 pt-4 border-t border-border">
-          <p className="text-xs text-muted-foreground text-center tracking-wider">
-            NO SHORTCUTS. NO EXCUSES. ONLY RESULTS.
-          </p>
-        </div>
+        </DraggableModule>
+      </div>
+
+      {/* Footer */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-background/90 backdrop-blur-sm border-t border-border px-4 py-2">
+        <p className="text-[10px] text-muted-foreground text-center tracking-[0.2em]">
+          NO SHORTCUTS. NO EXCUSES. ONLY RESULTS.
+        </p>
       </div>
     </div>
   )

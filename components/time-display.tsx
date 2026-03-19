@@ -14,13 +14,20 @@ export function TimeDisplay() {
     return () => clearInterval(interval)
   }, [])
   
-  if (!time) return null
+  if (!time) {
+    return (
+      <div className="text-center">
+        <div className="h-4 w-48 bg-secondary/50 animate-pulse mx-auto mb-2" />
+        <div className="h-12 w-40 bg-secondary/50 animate-pulse mx-auto" />
+      </div>
+    )
+  }
   
   const formatDate = (date: Date) => {
     return date.toLocaleDateString('en-US', {
-      weekday: 'long',
+      weekday: 'short',
       year: 'numeric',
-      month: 'long',
+      month: 'short',
       day: 'numeric'
     }).toUpperCase()
   }
@@ -35,11 +42,11 @@ export function TimeDisplay() {
   }
   
   return (
-    <div className="text-center mb-8">
-      <p className="text-muted-foreground text-sm tracking-widest mb-1">
+    <div className="text-center">
+      <p className="text-muted-foreground text-xs tracking-[0.15em] mb-1">
         {formatDate(time)}
       </p>
-      <p className="text-4xl font-mono font-bold tracking-wider">
+      <p className="text-5xl font-mono font-bold tracking-wider tabular-nums">
         {formatTime(time)}
       </p>
     </div>

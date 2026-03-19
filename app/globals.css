@@ -29,7 +29,7 @@
 }
 
 @theme inline {
-  --font-sans: 'JetBrains Mono', 'Geist Mono', monospace;
+  --font-sans: 'Rubik', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'Geist Mono', monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -99,8 +99,8 @@
 
 /* Scrollbar styling */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
 }
 
 ::-webkit-scrollbar-track {
@@ -109,7 +109,7 @@
 
 ::-webkit-scrollbar-thumb {
   background: #333;
-  border: none;
+  border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -123,18 +123,18 @@
 
 /* Alignment guide animation */
 @keyframes pulse-guide {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 0.8; }
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
 }
 
 .alignment-guide {
-  animation: pulse-guide 0.5s ease-in-out infinite;
+  animation: pulse-guide 0.4s ease-in-out infinite;
 }
 
 /* Canvas optimization */
-.canvas-content {
+.canvas-transform {
+  will-change: transform;
   backface-visibility: hidden;
-  perspective: 1000px;
 }
 
 /* Prevent text selection during drag */
@@ -143,13 +143,17 @@
   -webkit-user-select: none;
 }
 
-/* Smooth zoom transitions */
-.canvas-transform {
-  will-change: transform;
-  transform-style: preserve-3d;
-}
-
 /* Module hover effect */
 .module-hover:hover {
   border-color: currentColor !important;
+}
+
+/* Input focus styles */
+input:focus {
+  outline: none;
+}
+
+/* Smooth transitions for all interactive elements */
+button, a {
+  transition: all 0.15s ease;
 }

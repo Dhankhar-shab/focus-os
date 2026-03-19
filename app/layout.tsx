@@ -1,6 +1,12 @@
 import type { Metadata, Viewport } from 'next'
-import { JetBrains_Mono } from 'next/font/google'
+import { Rubik, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
+
+const rubik = Rubik({ 
+  subsets: ['latin'],
+  variable: '--font-sans',
+  weight: ['300', '400', '500', '600', '700']
+})
 
 const jetbrainsMono = JetBrains_Mono({ 
   subsets: ['latin'],
@@ -23,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${jetbrainsMono.variable} font-mono antialiased`} suppressHydrationWarning>
+      <body className={`${rubik.variable} ${jetbrainsMono.variable} font-sans antialiased`} suppressHydrationWarning>
         {children}
       </body>
     </html>

@@ -3,13 +3,22 @@
 import { useState, useRef, useCallback, useEffect, ReactNode, createContext, useContext } from 'react'
 import { Minus, Plus, Maximize2, Grid3X3 } from 'lucide-react'
 
+interface ModuleRect {
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 interface CanvasContextType {
   zoom: number
   pan: { x: number; y: number }
   getCanvasPoint: (clientX: number, clientY: number) => { x: number; y: number }
-  getAllModulePositions: () => Array<{ id: string; x: number; y: number; width: number; height: number }>
+  getAllModulePositions: () => ModuleRect[]
   registerModule: (id: string, element: HTMLElement | null) => void
   unregisterModule: (id: string) => void
+  setZoomEnabled: (enabled: boolean) => void
 }
 
 const CanvasContext = createContext<CanvasContextType | null>(null)
@@ -28,7 +37,7 @@ interface InfiniteCanvasProps {
 
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 2.5
-const ZOOM_FACTOR = 0.08
+const ZOOM_SENSITIVITY = 0.0015
 const GRID_SIZE = 20
 
 export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
@@ -37,11 +46,45 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
   const modulesRef = useRef<Map<string, HTMLElement>>(new Map())
   
   const [zoom, setZoom] = useState(1)
+  const [targetZoom, setTargetZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [targetPan, setTargetPan] = useState({ x: 0, y: 0 })
   const [isPanning, setIsPanning] = useState(false)
   const [panStart, setPanStart] = useState({ x: 0, y: 0 })
   const [isLoaded, setIsLoaded] = useState(false)
   const [showGrid, setShowGrid] = useState(true)
+  const [zoomEnabled, setZoomEnabled] = useState(true)
+  
+  const animationRef = useRef<number | null>(null)
+
+  // Smooth animation loop
+  useEffect(() => {
+    const animate = () => {
+      const zoomDiff = targetZoom - zoom
+      const panXDiff = targetPan.x - pan.x
+      const panYDiff = targetPan.y - pan.y
+      
+      const threshold = 0.001
+      const smoothing = 0.15
+      
+      if (Math.abs(zoomDiff) > threshold || Math.abs(panXDiff) > 0.5 || Math.abs(panYDiff) > 0.5) {
+        setZoom(prev => prev + zoomDiff * smoothing)
+        setPan(prev => ({
+          x: prev.x + panXDiff * smoothing,
+          y: prev.y + panYDiff * smoothing
+        }))
+        animationRef.current = requestAnimationFrame(animate)
+      } else {
+        setZoom(targetZoom)
+        setPan(targetPan)
+      }
+    }
+    
+    animationRef.current = requestAnimationFrame(animate)
+    return () => {
+      if (animationRef.current) cancelAnimationFrame(animationRef.current)
+    }
+  }, [targetZoom, targetPan, zoom, pan])
 
   // Load saved state
   useEffect(() => {
@@ -49,10 +92,16 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     const savedPan = localStorage.getItem('canvas-pan')
     const savedGrid = localStorage.getItem('canvas-grid')
     
-    if (savedZoom) setZoom(parseFloat(savedZoom))
+    if (savedZoom) {
+      const z = parseFloat(savedZoom)
+      setZoom(z)
+      setTargetZoom(z)
+    }
     if (savedPan) {
       try {
-        setPan(JSON.parse(savedPan))
+        const p = JSON.parse(savedPan)
+        setPan(p)
+        setTargetPan(p)
       } catch { /* ignore */ }
     }
     if (savedGrid !== null) setShowGrid(savedGrid === 'true')
@@ -63,12 +112,12 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
   useEffect(() => {
     if (!isLoaded) return
     const timeout = setTimeout(() => {
-      localStorage.setItem('canvas-zoom', zoom.toString())
-      localStorage.setItem('canvas-pan', JSON.stringify(pan))
+      localStorage.setItem('canvas-zoom', targetZoom.toString())
+      localStorage.setItem('canvas-pan', JSON.stringify(targetPan))
       localStorage.setItem('canvas-grid', showGrid.toString())
-    }, 200)
+    }, 300)
     return () => clearTimeout(timeout)
-  }, [zoom, pan, showGrid, isLoaded])
+  }, [targetZoom, targetPan, showGrid, isLoaded])
 
   // Convert client coordinates to canvas coordinates
   const getCanvasPoint = useCallback((clientX: number, clientY: number) => {
@@ -82,8 +131,8 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
   }, [zoom, pan])
 
   // Get all module positions for alignment
-  const getAllModulePositions = useCallback(() => {
-    const positions: Array<{ id: string; x: number; y: number; width: number; height: number }> = []
+  const getAllModulePositions = useCallback((): ModuleRect[] => {
+    const positions: ModuleRect[] = []
     modulesRef.current.forEach((element, id) => {
       const style = element.style
       const x = parseFloat(style.left) || 0
@@ -109,55 +158,59 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     modulesRef.current.delete(id)
   }, [])
 
-  // Smooth zoom with cursor focus
+  // Smooth zoom with cursor focus - fixed to prevent shifting
   const handleWheel = useCallback((e: React.WheelEvent) => {
+    // Skip if zoom is disabled (hovering over scrollable content)
+    if (!zoomEnabled) return
+    
     e.preventDefault()
+    e.stopPropagation()
     
     const container = containerRef.current
     if (!container) return
     
     const rect = container.getBoundingClientRect()
+    
+    // Mouse position relative to container
     const mouseX = e.clientX - rect.left
     const mouseY = e.clientY - rect.top
     
-    // Calculate new zoom
-    const direction = e.deltaY > 0 ? -1 : 1
-    const newZoom = Math.max(MIN_ZOOM, Math.min(zoom * (1 + direction * ZOOM_FACTOR), MAX_ZOOM))
+    // Current point under cursor in canvas space
+    const pointX = (mouseX - targetPan.x) / targetZoom
+    const pointY = (mouseY - targetPan.y) / targetZoom
     
-    if (newZoom === zoom) return
+    // Calculate new zoom with smooth factor
+    const delta = -e.deltaY * ZOOM_SENSITIVITY
+    const newZoom = Math.max(MIN_ZOOM, Math.min(targetZoom * (1 + delta), MAX_ZOOM))
     
-    // Calculate the point under the cursor before zoom
-    const pointBeforeX = (mouseX - pan.x) / zoom
-    const pointBeforeY = (mouseY - pan.y) / zoom
+    if (newZoom === targetZoom) return
     
-    // Calculate where that point would be after zoom
-    const pointAfterX = pointBeforeX * newZoom
-    const pointAfterY = pointBeforeY * newZoom
+    // Calculate new pan to keep the point under cursor fixed
+    const newPanX = mouseX - pointX * newZoom
+    const newPanY = mouseY - pointY * newZoom
     
-    // Adjust pan to keep the point under the cursor
-    const newPanX = mouseX - pointAfterX
-    const newPanY = mouseY - pointAfterY
-    
-    setZoom(newZoom)
-    setPan({ x: newPanX, y: newPanY })
-  }, [zoom, pan])
+    setTargetZoom(newZoom)
+    setTargetPan({ x: newPanX, y: newPanY })
+  }, [targetZoom, targetPan, zoomEnabled])
 
   // Panning
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    // Middle mouse, right click, or alt+left click
-    if (e.button === 1 || e.button === 2 || (e.button === 0 && e.altKey)) {
+    // Middle mouse, or alt+left click for panning
+    if (e.button === 1 || (e.button === 0 && e.altKey)) {
       e.preventDefault()
       setIsPanning(true)
-      setPanStart({ x: e.clientX - pan.x, y: e.clientY - pan.y })
+      setPanStart({ x: e.clientX - targetPan.x, y: e.clientY - targetPan.y })
     }
-  }, [pan])
+  }, [targetPan])
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
     if (isPanning) {
-      setPan({
+      const newPan = {
         x: e.clientX - panStart.x,
         y: e.clientY - panStart.y
-      })
+      }
+      setPan(newPan)
+      setTargetPan(newPan)
     }
   }, [isPanning, panStart])
 
@@ -169,9 +222,18 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     e.preventDefault()
   }, [])
 
-  // Touch support
-  const touchRef = useRef<{ startX: number; startY: number; startDist?: number; startZoom: number }>({
-    startX: 0, startY: 0, startZoom: 1
+  // Touch support for pinch zoom
+  const touchRef = useRef<{ 
+    startX: number
+    startY: number
+    startDist?: number
+    startZoom: number
+    startPan: { x: number; y: number }
+  }>({
+    startX: 0, 
+    startY: 0, 
+    startZoom: 1,
+    startPan: { x: 0, y: 0 }
   })
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
@@ -179,22 +241,26 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
       const dx = e.touches[1].clientX - e.touches[0].clientX
       const dy = e.touches[1].clientY - e.touches[0].clientY
       touchRef.current = {
-        startX: (e.touches[0].clientX + e.touches[1].clientX) / 2 - pan.x,
-        startY: (e.touches[0].clientY + e.touches[1].clientY) / 2 - pan.y,
+        startX: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        startY: (e.touches[0].clientY + e.touches[1].clientY) / 2,
         startDist: Math.hypot(dx, dy),
-        startZoom: zoom
+        startZoom: targetZoom,
+        startPan: { ...targetPan }
       }
     } else if (e.touches.length === 1) {
       touchRef.current = {
-        startX: e.touches[0].clientX - pan.x,
-        startY: e.touches[0].clientY - pan.y,
-        startZoom: zoom
+        startX: e.touches[0].clientX - targetPan.x,
+        startY: e.touches[0].clientY - targetPan.y,
+        startZoom: targetZoom,
+        startPan: { ...targetPan }
       }
       setIsPanning(true)
     }
-  }, [pan, zoom])
+  }, [targetPan, targetZoom])
 
   const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    if (!zoomEnabled && e.touches.length === 2) return
+    
     e.preventDefault()
     
     if (e.touches.length === 2 && touchRef.current.startDist) {
@@ -204,18 +270,32 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
       const scale = dist / touchRef.current.startDist
       const newZoom = Math.max(MIN_ZOOM, Math.min(touchRef.current.startZoom * scale, MAX_ZOOM))
       
+      const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2
+      const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2
+      
+      const container = containerRef.current
+      if (!container) return
+      const rect = container.getBoundingClientRect()
+      
+      const pointX = (touchRef.current.startX - rect.left - touchRef.current.startPan.x) / touchRef.current.startZoom
+      const pointY = (touchRef.current.startY - rect.top - touchRef.current.startPan.y) / touchRef.current.startZoom
+      
+      const newPanX = centerX - rect.left - pointX * newZoom
+      const newPanY = centerY - rect.top - pointY * newZoom
+      
       setZoom(newZoom)
-      setPan({
-        x: (e.touches[0].clientX + e.touches[1].clientX) / 2 - touchRef.current.startX,
-        y: (e.touches[0].clientY + e.touches[1].clientY) / 2 - touchRef.current.startY
-      })
+      setTargetZoom(newZoom)
+      setPan({ x: newPanX, y: newPanY })
+      setTargetPan({ x: newPanX, y: newPanY })
     } else if (e.touches.length === 1 && isPanning) {
-      setPan({
+      const newPan = {
         x: e.touches[0].clientX - touchRef.current.startX,
         y: e.touches[0].clientY - touchRef.current.startY
-      })
+      }
+      setPan(newPan)
+      setTargetPan(newPan)
     }
-  }, [isPanning])
+  }, [isPanning, zoomEnabled])
 
   const handleTouchEnd = useCallback(() => {
     setIsPanning(false)
@@ -231,16 +311,16 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     const centerX = rect.width / 2
     const centerY = rect.height / 2
     
-    const newZoom = Math.min(zoom * 1.25, MAX_ZOOM)
-    const pointX = (centerX - pan.x) / zoom
-    const pointY = (centerY - pan.y) / zoom
+    const newZoom = Math.min(targetZoom * 1.25, MAX_ZOOM)
+    const pointX = (centerX - targetPan.x) / targetZoom
+    const pointY = (centerY - targetPan.y) / targetZoom
     
-    setZoom(newZoom)
-    setPan({
+    setTargetZoom(newZoom)
+    setTargetPan({
       x: centerX - pointX * newZoom,
       y: centerY - pointY * newZoom
     })
-  }, [zoom, pan])
+  }, [targetZoom, targetPan])
 
   const handleZoomOut = useCallback(() => {
     const container = containerRef.current
@@ -250,20 +330,20 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     const centerX = rect.width / 2
     const centerY = rect.height / 2
     
-    const newZoom = Math.max(zoom / 1.25, MIN_ZOOM)
-    const pointX = (centerX - pan.x) / zoom
-    const pointY = (centerY - pan.y) / zoom
+    const newZoom = Math.max(targetZoom / 1.25, MIN_ZOOM)
+    const pointX = (centerX - targetPan.x) / targetZoom
+    const pointY = (centerY - targetPan.y) / targetZoom
     
-    setZoom(newZoom)
-    setPan({
+    setTargetZoom(newZoom)
+    setTargetPan({
       x: centerX - pointX * newZoom,
       y: centerY - pointY * newZoom
     })
-  }, [zoom, pan])
+  }, [targetZoom, targetPan])
 
   const handleResetView = useCallback(() => {
-    setZoom(1)
-    setPan({ x: 0, y: 0 })
+    setTargetZoom(1)
+    setTargetPan({ x: 0, y: 0 })
   }, [])
 
   // Keyboard shortcuts
@@ -295,7 +375,8 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     getCanvasPoint,
     getAllModulePositions,
     registerModule,
-    unregisterModule
+    unregisterModule,
+    setZoomEnabled
   }
 
   return (
@@ -315,12 +396,12 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
           onTouchEnd={handleTouchEnd}
           style={{ touchAction: 'none' }}
         >
-          {/* Grid Background - Fixed to viewport */}
+          {/* Grid Background - Moves with pan/zoom */}
           {showGrid && (
             <div 
               className="absolute inset-0 pointer-events-none"
               style={{
-                backgroundImage: `radial-gradient(circle, rgba(255,255,255,0.08) 1px, transparent 1px)`,
+                backgroundImage: `radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)`,
                 backgroundSize: `${GRID_SIZE * zoom}px ${GRID_SIZE * zoom}px`,
                 backgroundPosition: `${pan.x % (GRID_SIZE * zoom)}px ${pan.y % (GRID_SIZE * zoom)}px`
               }}
@@ -330,20 +411,19 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
           {/* Canvas Content */}
           <div
             ref={contentRef}
-            className="absolute origin-top-left"
+            className="absolute origin-top-left canvas-transform"
             style={{
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-              willChange: 'transform'
+              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`
             }}
           >
-            {/* Center point marker for reference */}
-            <div className="absolute w-2 h-2 -translate-x-1 -translate-y-1 rounded-full bg-muted-foreground/20" />
+            {/* Center reference */}
+            <div className="absolute w-1 h-1 -translate-x-0.5 -translate-y-0.5 rounded-full bg-muted-foreground/20" />
             {children}
           </div>
         </div>
 
         {/* Zoom Controls */}
-        <div className="fixed bottom-16 right-4 z-50 flex flex-col bg-background/95 backdrop-blur-sm border border-border rounded-sm overflow-hidden">
+        <div className="fixed bottom-16 right-4 z-50 flex flex-col bg-background/95 backdrop-blur-sm border border-border rounded-sm overflow-hidden shadow-lg">
           <button
             onClick={handleZoomIn}
             className="p-2.5 hover:bg-secondary transition-colors border-b border-border"
@@ -378,7 +458,7 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
         </div>
 
         {/* Navigation Hint */}
-        <div className="fixed bottom-16 left-4 z-50 text-[9px] text-muted-foreground/70 bg-background/95 backdrop-blur-sm border border-border px-2.5 py-2 font-mono space-y-0.5 rounded-sm">
+        <div className="fixed bottom-16 left-4 z-50 text-[9px] text-muted-foreground/70 bg-background/95 backdrop-blur-sm border border-border px-2.5 py-2 space-y-0.5 rounded-sm shadow-lg">
           <div>SCROLL: ZOOM</div>
           <div>ALT+DRAG: PAN</div>
           <div>G: TOGGLE GRID</div>

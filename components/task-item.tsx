@@ -25,9 +25,14 @@ export function TaskItem({ task, onComplete, onFail }: TaskItemProps) {
   
   const handleComplete = async () => {
     setIsSubmitting(true)
-    await onComplete(task.id)
-    setIsSubmitting(false)
-    setExpanded(false)
+    try {
+      await onComplete(task.id)
+    } catch (err) {
+      console.error('[v0] Task completion error:', err)
+    } finally {
+      setIsSubmitting(false)
+      setExpanded(false)
+    }
   }
   
   const handleFail = async () => {
@@ -38,9 +43,16 @@ export function TaskItem({ task, onComplete, onFail }: TaskItemProps) {
     
     setIsSubmitting(true)
     setError('')
-    await onFail(task.id, failReason)
-    setIsSubmitting(false)
-    setExpanded(false)
+    try {
+      await onFail(task.id, failReason)
+    } catch (err) {
+      console.error('[v0] Task fail error:', err)
+      setError('Failed to mark task as failed')
+    } finally {
+      setIsSubmitting(false)
+      setExpanded(false)
+      setShowFailForm(false)
+    }
   }
   
   return (

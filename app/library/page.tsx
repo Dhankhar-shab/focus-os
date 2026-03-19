@@ -39,16 +39,7 @@ export default function LibraryPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   
-  const isUnlocked = (progress?.percent ?? 0) >= 70
-  
-  const handleAddVideo = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-    
-    if (!newVideo.title.trim() || !newVideo.youtube_url.trim()) {
-      setError('Title and YouTube URL are required')
-      return
-    }
+  // Library is now always accessible - no 70% restriction
     
     // Validate YouTube URL
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/
@@ -234,7 +225,7 @@ export default function LibraryPage() {
         {/* Status Banner */}
         <div className="mb-8 p-4 border border-[#00ff88] bg-[#00ff88]/5">
           <p className="text-[#00ff88] text-sm font-bold tracking-wider">
-            ACCESS GRANTED | {progress?.percent}% COMPLETE | {videos?.length ?? 0} VIDEOS
+            {progress?.percent ?? 0}% TODAY | {videos?.length ?? 0} VIDEOS IN LIBRARY
           </p>
         </div>
         

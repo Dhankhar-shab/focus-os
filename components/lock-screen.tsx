@@ -42,21 +42,41 @@ export function LockScreen() {
   const containerRef = useRef<HTMLDivElement>(null)
   
   const handleComplete = async (id: string) => {
-    await fetch(`/api/tasks/${id}/complete`, { method: 'PATCH' })
-    mutate('/api/tasks/today')
-    mutate('/api/progress/today')
-    mutate('/api/tasks/workload')
+    try {
+      const res = await fetch(`/api/tasks/${id}/complete`, { method: 'PATCH' })
+      if (!res.ok) {
+        throw new Error('Failed to complete task')
+      }
+      // Force immediate revalidation of all related data
+      await Promise.all([
+        mutate('/api/tasks/today'),
+        mutate('/api/progress/today'),
+        mutate('/api/tasks/workload')
+      ])
+    } catch (err) {
+      console.error('[v0] Complete task error:', err)
+    }
   }
   
   const handleFail = async (id: string, reason: string) => {
-    await fetch(`/api/tasks/${id}/fail`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason })
-    })
-    mutate('/api/tasks/today')
-    mutate('/api/progress/today')
-    mutate('/api/tasks/workload')
+    try {
+      const res = await fetch(`/api/tasks/${id}/fail`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason })
+      })
+      if (!res.ok) {
+        throw new Error('Failed to fail task')
+      }
+      // Force immediate revalidation of all related data
+      await Promise.all([
+        mutate('/api/tasks/today'),
+        mutate('/api/progress/today'),
+        mutate('/api/tasks/workload')
+      ])
+    } catch (err) {
+      console.error('[v0] Fail task error:', err)
+    }
   }
   
   const handlePomodoroComplete = useCallback((minutes: number) => {
@@ -105,7 +125,6 @@ export function LockScreen() {
     )
   }
   
-  const isUnlocked = (progress?.percent ?? 0) >= 70
   const isComplete = (progress?.percent ?? 0) === 100
   
   return (
@@ -125,14 +144,12 @@ export function LockScreen() {
                 [PLANNING OPEN]
               </Link>
             )}
-            {isUnlocked && !isComplete && (
-              <Link 
-                href="/library"
-                className="text-[10px] tracking-wider text-[#00ff88] hover:text-[#00ff88]/80 transition-colors uppercase"
-              >
-                [LIBRARY UNLOCKED]
-              </Link>
-            )}
+            <Link 
+              href="/library"
+              className="text-[10px] tracking-wider text-[#00ff88] hover:text-[#00ff88]/80 transition-colors uppercase"
+            >
+              [STUDY LIBRARY]
+            </Link>
           </div>
         </div>
       </div>
@@ -170,17 +187,7 @@ export function LockScreen() {
             </div>
           )}
           
-          {/* Lock indicator */}
-          {!isUnlocked && tasks && tasks.length > 0 && (
-            <div className="mt-4 p-3 border border-destructive bg-destructive/5 text-center">
-              <p className="text-destructive text-xs font-bold tracking-wider">
-                SYSTEM LOCKED
-              </p>
-              <p className="text-muted-foreground text-[10px] mt-1">
-                Complete 70% to unlock library
-              </p>
-            </div>
-          )}
+
         </DraggableModule>
 
         {/* Progress Module */}
@@ -313,21 +320,12 @@ export function LockScreen() {
                 OPEN PLANNING
               </Link>
             )}
-            {isUnlocked && (
-              <Link 
-                href="/library"
-                className="block w-full py-3 border border-[#00ff88] text-[#00ff88] text-center text-sm font-bold uppercase tracking-wider hover:bg-[#00ff88]/10 transition-colors"
-              >
-                STUDY LIBRARY
-              </Link>
-            )}
-            {!planningWindow?.open && !isUnlocked && (
-              <div className="p-4 text-center border border-dashed border-border">
-                <p className="text-muted-foreground text-xs">
-                  NO ACTIONS AVAILABLE
-                </p>
-              </div>
-            )}
+            <Link 
+              href="/library"
+              className="block w-full py-3 border border-[#00ff88] text-[#00ff88] text-center text-sm font-bold uppercase tracking-wider hover:bg-[#00ff88]/10 transition-colors"
+            >
+              STUDY LIBRARY
+            </Link>
           </div>
         </DraggableModule>
       </div>

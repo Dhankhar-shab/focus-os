@@ -55,9 +55,12 @@ export function QuickTaskForm({ onClose }: QuickTaskFormProps) {
       setTimeStart('')
       setTimeEnd('')
       
-      // Refresh task lists
-      mutate('/api/tasks/today')
-      mutate('/api/tasks/workload')
+      // Force immediate revalidation of task lists
+      await Promise.all([
+        mutate('/api/tasks/today'),
+        mutate('/api/tasks/workload'),
+        mutate('/api/progress/today')
+      ])
       
       onClose?.()
     } catch (err) {

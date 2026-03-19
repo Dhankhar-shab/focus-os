@@ -1,4 +1,4 @@
-import { Task, Video, DayLog } from './types'
+import { Task, Video, DayLog, StudySession, StudyStats } from './types'
 
 // In-memory store (simulates SQLite database)
 // In a real implementation, this would be better-sqlite3
@@ -7,6 +7,7 @@ interface Store {
   tasks: Task[]
   videos: Video[]
   dayLogs: DayLog[]
+  studySessions: StudySession[]
 }
 
 const initialStore: Store = {
@@ -34,7 +35,8 @@ const initialStore: Store = {
       added_date: new Date().toISOString().split('T')[0]
     }
   ],
-  dayLogs: []
+  dayLogs: [],
+  studySessions: []
 }
 
 // Global store instance
@@ -50,6 +52,12 @@ export function getTomorrowDate(): string {
   const tomorrow = new Date()
   tomorrow.setDate(tomorrow.getDate() + 1)
   return tomorrow.toISOString().split('T')[0]
+}
+
+// Helper to format date for display
+export function formatDate(date: string): string {
+  const d = new Date(date)
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
 // Check if current time is within planning window (9 PM - 11 PM)
@@ -72,11 +80,26 @@ export function getTasksForTomorrow(): Task[] {
   return getTasksForDate(getTomorrowDate())
 }
 
-export function createTask(task: Omit<Task, 'id' | 'created_at' | 'status'>): Task | null {
-  if (!isPlanningWindowOpen()) {
-    return null
-  }
-  
+// Get all completed tasks
+export function getCompletedTasks(): Task[] {
+  return store.tasks.filter(t => t.status === 'complete')
+}
+
+// Get future tasks (tasks scheduled for dates after today)
+export function getFutureTasks(): Task[] {
+  const today = getTodayDate()
+  return store.tasks.filter(t => t.date > today && t.status === 'pending')
+}
+
+// Get all unique future dates with tasks
+export function getFutureTaskDates(): string[] {
+  const today = getTodayDate()
+  const dates = new Set(store.tasks.filter(t => t.date > today).map(t => t.date))
+  return Array.from(dates).sort()
+}
+
+// Create task for any date (allows immediate task creation)
+export function createTaskForDate(task: Omit<Task, 'id' | 'created_at' | 'status'>): Task {
   const newTask: Task = {
     ...task,
     id: crypto.randomUUID(),
@@ -86,6 +109,14 @@ export function createTask(task: Omit<Task, 'id' | 'created_at' | 'status'>): Ta
   
   store.tasks.push(newTask)
   return newTask
+}
+
+export function createTask(task: Omit<Task, 'id' | 'created_at' | 'status'>): Task | null {
+  if (!isPlanningWindowOpen()) {
+    return null
+  }
+  
+  return createTaskForDate(task)
 }
 
 export function markTaskComplete(id: string): Task | null {
@@ -127,11 +158,7 @@ export function getAllVideos(): Video[] {
   return store.videos
 }
 
-export function createVideo(video: Omit<Video, 'id' | 'added_date'>): Video | null {
-  if (!isPlanningWindowOpen()) {
-    return null
-  }
-  
+export function createVideo(video: Omit<Video, 'id' | 'added_date'>): Video {
   const newVideo: Video = {
     ...video,
     id: crypto.randomUUID(),
@@ -140,6 +167,71 @@ export function createVideo(video: Omit<Video, 'id' | 'added_date'>): Video | nu
   
   store.videos.push(newVideo)
   return newVideo
+}
+
+// Study session operations
+export function startStudySession(subject: string): StudySession {
+  const session: StudySession = {
+    id: crypto.randomUUID(),
+    date: getTodayDate(),
+    subject,
+    duration_minutes: 0,
+    started_at: new Date().toISOString(),
+    ended_at: ''
+  }
+  store.studySessions.push(session)
+  return session
+}
+
+export function endStudySession(id: string, durationMinutes: number): StudySession | null {
+  const session = store.studySessions.find(s => s.id === id)
+  if (!session) return null
+  
+  session.duration_minutes = durationMinutes
+  session.ended_at = new Date().toISOString()
+  return session
+}
+
+export function getStudyStats(): StudyStats {
+  const today = getTodayDate()
+  const weekAgo = new Date()
+  weekAgo.setDate(weekAgo.getDate() - 7)
+  const weekAgoStr = weekAgo.toISOString().split('T')[0]
+  
+  const todaySessions = store.studySessions.filter(s => s.date === today)
+  const weekSessions = store.studySessions.filter(s => s.date >= weekAgoStr)
+  
+  const totalMinutesToday = todaySessions.reduce((sum, s) => sum + s.duration_minutes, 0)
+  const totalMinutesWeek = weekSessions.reduce((sum, s) => sum + s.duration_minutes, 0)
+  
+  // Calculate streak
+  let streakDays = 0
+  const checkDate = new Date()
+  while (true) {
+    const dateStr = checkDate.toISOString().split('T')[0]
+    const hasTasks = store.tasks.some(t => t.date === dateStr && t.status === 'complete')
+    if (hasTasks) {
+      streakDays++
+      checkDate.setDate(checkDate.getDate() - 1)
+    } else {
+      break
+    }
+  }
+  
+  // Most productive subject
+  const subjectMinutes: Record<string, number> = {}
+  weekSessions.forEach(s => {
+    subjectMinutes[s.subject] = (subjectMinutes[s.subject] || 0) + s.duration_minutes
+  })
+  const mostProductiveSubject = Object.entries(subjectMinutes)
+    .sort((a, b) => b[1] - a[1])[0]?.[0] || 'None'
+  
+  return {
+    totalMinutesToday,
+    totalMinutesWeek,
+    streakDays,
+    mostProductiveSubject
+  }
 }
 
 // Day end processing (would be called by cron)
@@ -269,5 +361,5 @@ export function seedDemoData(): void {
 
 // Reset store (for testing)
 export function resetStore(): void {
-  store = { ...initialStore, tasks: [], dayLogs: [] }
+  store = { ...initialStore, tasks: [], dayLogs: [], studySessions: [] }
 }

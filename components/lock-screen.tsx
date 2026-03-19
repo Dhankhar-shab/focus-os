@@ -1,14 +1,25 @@
 'use client'
 
+import { useState, useRef, useCallback } from 'react'
 import useSWR, { mutate } from 'swr'
 import { Task, Progress } from '@/lib/types'
 import { ProgressBar } from './progress-bar'
 import { TaskItem } from './task-item'
 import { TimeDisplay } from './time-display'
 import { DraggableModule } from './draggable-module'
+import { AlignGuides, calculateSnapGuides } from './align-guides'
+import { PomodoroTimer } from './pomodoro-timer'
+import { QuickTaskForm } from './quick-task-form'
+import { WorkloadPanel } from './workload-panel'
+import { StudyStats } from './study-stats'
 import Link from 'next/link'
 
 const fetcher = (url: string) => fetch(url).then(res => res.json())
+
+interface ModuleRect {
+  id: string
+  rect: DOMRect
+}
 
 export function LockScreen() {
   const { data: tasks, error: tasksError } = useSWR<Task[]>('/api/tasks/today', fetcher, {
@@ -21,10 +32,20 @@ export function LockScreen() {
     refreshInterval: 60000
   })
   
+  const [showAddTask, setShowAddTask] = useState(false)
+  const [draggingModule, setDraggingModule] = useState<ModuleRect | null>(null)
+  const [moduleRects, setModuleRects] = useState<ModuleRect[]>([])
+  const [guides, setGuides] = useState<{ horizontal: number[]; vertical: number[] }>({ horizontal: [], vertical: [] })
+  const [snapPosition, setSnapPosition] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
+  const [pomodoroSessions, setPomodoroSessions] = useState(0)
+  const [totalMinutes, setTotalMinutes] = useState(0)
+  const containerRef = useRef<HTMLDivElement>(null)
+  
   const handleComplete = async (id: string) => {
     await fetch(`/api/tasks/${id}/complete`, { method: 'PATCH' })
     mutate('/api/tasks/today')
     mutate('/api/progress/today')
+    mutate('/api/tasks/workload')
   }
   
   const handleFail = async (id: string, reason: string) => {
@@ -35,7 +56,46 @@ export function LockScreen() {
     })
     mutate('/api/tasks/today')
     mutate('/api/progress/today')
+    mutate('/api/tasks/workload')
   }
+  
+  const handlePomodoroComplete = useCallback((minutes: number) => {
+    setPomodoroSessions(prev => prev + 1)
+    setTotalMinutes(prev => prev + minutes)
+  }, [])
+  
+  // Drag handlers for alignment
+  const handleDragStart = useCallback((id: string, rect: DOMRect) => {
+    setDraggingModule({ id, rect })
+    
+    // Collect all module rects
+    if (containerRef.current) {
+      const modules = containerRef.current.querySelectorAll('[data-module-id]')
+      const rects: ModuleRect[] = []
+      modules.forEach((m) => {
+        const moduleId = m.getAttribute('data-module-id')
+        if (moduleId) {
+          rects.push({ id: moduleId, rect: m.getBoundingClientRect() })
+        }
+      })
+      setModuleRects(rects)
+    }
+  }, [])
+  
+  const handleDrag = useCallback((id: string, rect: DOMRect) => {
+    const updated = { id, rect }
+    setDraggingModule(updated)
+    
+    const result = calculateSnapGuides(updated, moduleRects, 12)
+    setGuides({ horizontal: result.horizontal, vertical: result.vertical })
+    setSnapPosition({ x: result.snapX, y: result.snapY })
+  }, [moduleRects])
+  
+  const handleDragEnd = useCallback(() => {
+    setDraggingModule(null)
+    setGuides({ horizontal: [], vertical: [] })
+    setSnapPosition({ x: null, y: null })
+  }, [])
   
   if (tasksError || progressError) {
     return (
@@ -78,13 +138,23 @@ export function LockScreen() {
       </div>
 
       {/* Draggable Modules Container */}
-      <div className="relative w-full h-screen pt-12">
+      <div ref={containerRef} className="relative w-full h-screen pt-12">
+        {/* Alignment Guides */}
+        <AlignGuides 
+          guides={guides} 
+          containerRect={containerRef.current?.getBoundingClientRect() ?? null} 
+        />
+        
         {/* Clock Module */}
         <DraggableModule
           id="clock"
           title="SYSTEM CLOCK"
           defaultPosition={{ x: 40, y: 80 }}
           className="w-80"
+          onDragStart={handleDragStart}
+          onDrag={handleDrag}
+          onDragEnd={handleDragEnd}
+          snapPosition={draggingModule?.id === 'clock' ? snapPosition : undefined}
         >
           <TimeDisplay />
           
@@ -119,6 +189,10 @@ export function LockScreen() {
           title="PROGRESS TRACKER"
           defaultPosition={{ x: 40, y: 340 }}
           className="w-96"
+          onDragStart={handleDragStart}
+          onDrag={handleDrag}
+          onDragEnd={handleDragEnd}
+          snapPosition={draggingModule?.id === 'progress' ? snapPosition : undefined}
         >
           <ProgressBar 
             percent={progress?.percent ?? 0}
@@ -133,8 +207,26 @@ export function LockScreen() {
           title="TODAY'S OBJECTIVES"
           defaultPosition={{ x: 460, y: 80 }}
           className="w-[480px] max-h-[calc(100vh-140px)] overflow-hidden flex flex-col"
+          onDragStart={handleDragStart}
+          onDrag={handleDrag}
+          onDragEnd={handleDragEnd}
+          snapPosition={draggingModule?.id === 'tasks' ? snapPosition : undefined}
         >
-          <div className="overflow-y-auto max-h-[calc(100vh-220px)] space-y-2 pr-1">
+          {/* Add Task Button */}
+          <div className="mb-3">
+            {showAddTask ? (
+              <QuickTaskForm onClose={() => setShowAddTask(false)} />
+            ) : (
+              <button
+                onClick={() => setShowAddTask(true)}
+                className="w-full py-2 border border-dashed border-border text-muted-foreground text-xs tracking-wider hover:border-foreground hover:text-foreground transition-colors"
+              >
+                + ADD TASK
+              </button>
+            )}
+          </div>
+          
+          <div className="overflow-y-auto max-h-[calc(100vh-280px)] space-y-2 pr-1">
             {!tasks ? (
               <div className="p-8 text-center text-muted-foreground">
                 LOADING...
@@ -143,7 +235,7 @@ export function LockScreen() {
               <div className="p-8 text-center border border-dashed border-border">
                 <p className="text-muted-foreground mb-2">NO TASKS FOR TODAY</p>
                 <p className="text-xs text-muted-foreground">
-                  Use the planning window (9 PM - 11 PM) to add tasks
+                  Click &quot;+ ADD TASK&quot; above to create one
                 </p>
               </div>
             ) : (
@@ -159,12 +251,58 @@ export function LockScreen() {
           </div>
         </DraggableModule>
 
+        {/* Pomodoro Timer Module */}
+        <DraggableModule
+          id="pomodoro"
+          title="POMODORO TIMER"
+          defaultPosition={{ x: 970, y: 80 }}
+          className="w-72"
+          onDragStart={handleDragStart}
+          onDrag={handleDrag}
+          onDragEnd={handleDragEnd}
+          snapPosition={draggingModule?.id === 'pomodoro' ? snapPosition : undefined}
+        >
+          <PomodoroTimer onSessionComplete={handlePomodoroComplete} />
+        </DraggableModule>
+
+        {/* Workload Panel Module */}
+        <DraggableModule
+          id="workload"
+          title="WORKLOAD"
+          defaultPosition={{ x: 970, y: 420 }}
+          className="w-72"
+          onDragStart={handleDragStart}
+          onDrag={handleDrag}
+          onDragEnd={handleDragEnd}
+          snapPosition={draggingModule?.id === 'workload' ? snapPosition : undefined}
+        >
+          <WorkloadPanel />
+        </DraggableModule>
+
+        {/* Study Stats Module */}
+        <DraggableModule
+          id="stats"
+          title="STUDY STATS"
+          defaultPosition={{ x: 40, y: 520 }}
+          className="w-96"
+          onDragStart={handleDragStart}
+          onDrag={handleDrag}
+          onDragEnd={handleDragEnd}
+          snapPosition={draggingModule?.id === 'stats' ? snapPosition : undefined}
+        >
+          <StudyStats sessions={pomodoroSessions} totalMinutes={totalMinutes} />
+        </DraggableModule>
+
         {/* Quick Links Module */}
         <DraggableModule
           id="links"
           title="QUICK ACCESS"
-          defaultPosition={{ x: 40, y: 520 }}
+          defaultPosition={{ x: 460, y: 520 }}
           className="w-80"
+          onDragStart={handleDragStart}
+          onDrag={handleDrag}
+          onDragEnd={handleDragEnd}
+          snapPosition={draggingModule?.id === 'links' ? snapPosition : undefined}
         >
           <div className="space-y-2">
             {planningWindow?.open && (

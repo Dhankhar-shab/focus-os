@@ -35,4 +35,27 @@ export interface Progress {
   percent: number
 }
 
+export interface StudySession {
+  id: string
+  date: string
+  subject: string
+  duration_minutes: number
+  started_at: string
+  ended_at: string
+}
+
+export interface StudyStats {
+  totalMinutesToday: number
+  totalMinutesWeek: number
+  streakDays: number
+  mostProductiveSubject: string
+}
+
 export type Subject = 'Physics' | 'Chemistry' | 'Maths' | 'Biology' | 'Other'
+
+export interface ModulePosition {
+  x: number
+  y: number
+  width: number
+  height: number
+}

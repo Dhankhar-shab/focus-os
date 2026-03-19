@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, ReactNode } from 'react'
+import { useState, useRef, useEffect, ReactNode, useCallback } from 'react'
 
 interface Position {
   x: number
@@ -13,6 +13,10 @@ interface DraggableModuleProps {
   children: ReactNode
   defaultPosition?: Position
   className?: string
+  onDragStart?: (id: string, rect: DOMRect) => void
+  onDrag?: (id: string, rect: DOMRect) => void
+  onDragEnd?: (id: string) => void
+  snapPosition?: { x: number | null; y: number | null }
 }
 
 export function DraggableModule({ 
@@ -20,12 +24,17 @@ export function DraggableModule({
   title, 
   children, 
   defaultPosition = { x: 0, y: 0 },
-  className = ''
+  className = '',
+  onDragStart,
+  onDrag,
+  onDragEnd,
+  snapPosition
 }: DraggableModuleProps) {
   const [position, setPosition] = useState<Position>(defaultPosition)
   const [isDragging, setIsDragging] = useState(false)
   const [dragOffset, setDragOffset] = useState<Position>({ x: 0, y: 0 })
   const moduleRef = useRef<HTMLDivElement>(null)
+  const [isLoaded, setIsLoaded] = useState(false)
   
   // Load saved position from localStorage
   useEffect(() => {
@@ -37,16 +46,29 @@ export function DraggableModule({
         // Use default position if parsing fails
       }
     }
+    setIsLoaded(true)
   }, [id])
   
   // Save position to localStorage when it changes
   useEffect(() => {
-    if (position.x !== defaultPosition.x || position.y !== defaultPosition.y) {
+    if (isLoaded && (position.x !== defaultPosition.x || position.y !== defaultPosition.y)) {
       localStorage.setItem(`module-position-${id}`, JSON.stringify(position))
     }
-  }, [position, id, defaultPosition])
+  }, [position, id, defaultPosition, isLoaded])
   
-  const handleMouseDown = (e: React.MouseEvent) => {
+  // Apply snap position
+  useEffect(() => {
+    if (isDragging && snapPosition) {
+      if (snapPosition.x !== null || snapPosition.y !== null) {
+        setPosition(prev => ({
+          x: snapPosition.x !== null ? snapPosition.x : prev.x,
+          y: snapPosition.y !== null ? snapPosition.y : prev.y
+        }))
+      }
+    }
+  }, [snapPosition, isDragging])
+  
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
     if (moduleRef.current) {
       const rect = moduleRef.current.getBoundingClientRect()
       setDragOffset({
@@ -54,10 +76,11 @@ export function DraggableModule({
         y: e.clientY - rect.top
       })
       setIsDragging(true)
+      onDragStart?.(id, rect)
     }
-  }
+  }, [id, onDragStart])
   
-  const handleTouchStart = (e: React.TouchEvent) => {
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
     if (moduleRef.current && e.touches[0]) {
       const rect = moduleRef.current.getBoundingClientRect()
       setDragOffset({
@@ -65,8 +88,9 @@ export function DraggableModule({
         y: e.touches[0].clientY - rect.top
       })
       setIsDragging(true)
+      onDragStart?.(id, rect)
     }
-  }
+  }, [id, onDragStart])
   
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -84,6 +108,15 @@ export function DraggableModule({
           newY = Math.max(0, Math.min(newY, parentRect.height - moduleRect.height))
           
           setPosition({ x: newX, y: newY })
+          
+          // Report drag position
+          const updatedRect = new DOMRect(
+            parentRect.left + newX,
+            parentRect.top + newY,
+            moduleRect.width,
+            moduleRect.height
+          )
+          onDrag?.(id, updatedRect)
         }
       }
     }
@@ -103,12 +136,22 @@ export function DraggableModule({
           newY = Math.max(0, Math.min(newY, parentRect.height - moduleRect.height))
           
           setPosition({ x: newX, y: newY })
+          
+          // Report drag position
+          const updatedRect = new DOMRect(
+            parentRect.left + newX,
+            parentRect.top + newY,
+            moduleRect.width,
+            moduleRect.height
+          )
+          onDrag?.(id, updatedRect)
         }
       }
     }
     
     const handleEnd = () => {
       setIsDragging(false)
+      onDragEnd?.(id)
     }
     
     if (isDragging) {
@@ -124,7 +167,7 @@ export function DraggableModule({
       document.removeEventListener('touchmove', handleTouchMove)
       document.removeEventListener('touchend', handleEnd)
     }
-  }, [isDragging, dragOffset])
+  }, [isDragging, dragOffset, id, onDrag, onDragEnd])
   
   const handleReset = () => {
     setPosition(defaultPosition)
@@ -134,7 +177,8 @@ export function DraggableModule({
   return (
     <div
       ref={moduleRef}
-      className={`absolute bg-background/95 border border-border backdrop-blur-sm ${className} ${isDragging ? 'z-50 cursor-grabbing' : 'z-10'}`}
+      data-module-id={id}
+      className={`absolute bg-background/95 border border-border backdrop-blur-sm ${className} ${isDragging ? 'z-50 cursor-grabbing shadow-lg shadow-[#00ff88]/10' : 'z-10'}`}
       style={{
         left: position.x,
         top: position.y,

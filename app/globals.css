@@ -69,8 +69,17 @@
 .pegboard-bg {
   background-color: #0a0a0a;
   background-image: 
-    radial-gradient(circle, #1a1a1a 2px, transparent 2px);
-  background-size: 24px 24px;
+    radial-gradient(circle, #1a1a1a 1.5px, transparent 1.5px);
+  background-size: 20px 20px;
+}
+
+/* Infinite canvas grid */
+.canvas-grid {
+  background-color: transparent;
+  background-image: 
+    linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
 /* Progress bar segments */

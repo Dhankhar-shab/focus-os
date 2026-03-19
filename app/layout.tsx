@@ -8,8 +8,8 @@ const jetbrainsMono = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'FOCUS OS | Discipline System',
-  description: 'Local productivity enforcement system for competitive exam preparation. No shortcuts. No excuses. Only results.',
+  title: 'FOCUS OS | Infinite Workspace',
+  description: 'Interactive pegboard workspace with infinite canvas for productivity. Organize your tasks, track progress, and stay focused with a mindmap-style interface.',
 }
 
 export const viewport: Viewport = {

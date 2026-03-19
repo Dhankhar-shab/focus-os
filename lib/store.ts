@@ -120,12 +120,23 @@ export function createTask(task: Omit<Task, 'id' | 'created_at' | 'status'>): Ta
 }
 
 export function markTaskComplete(id: string): Task | null {
+  console.log('[v0] markTaskComplete called with id:', id)
+  console.log('[v0] Current tasks in store:', store.tasks.map(t => ({ id: t.id, status: t.status })))
+  
   const task = store.tasks.find(t => t.id === id)
-  if (!task || task.status !== 'pending') {
+  
+  if (!task) {
+    console.log('[v0] Task not found for id:', id)
+    return null
+  }
+  
+  if (task.status !== 'pending') {
+    console.log('[v0] Task status is not pending:', task.status)
     return null
   }
   
   task.status = 'complete'
+  console.log('[v0] Task marked complete:', task)
   return task
 }
 

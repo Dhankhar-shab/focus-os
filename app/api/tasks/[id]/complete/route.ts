@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server'
-import { markTaskComplete } from '@/lib/store'
+import { markTaskComplete, seedDemoData } from '@/lib/store'
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Ensure demo data exists (handles serverless cold starts)
+  seedDemoData()
+  
   const { id } = await params
   
   const task = markTaskComplete(id)

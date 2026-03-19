@@ -1,14 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import useSWR, { mutate } from 'swr'
+import useSWR from 'swr'
 import { Video, Progress } from '@/lib/types'
 import Link from 'next/link'
 
 const fetcher = (url: string) => fetch(url).then(res => res.json())
 
 function getYouTubeEmbedUrl(url: string): string {
-  // Extract video ID from various YouTube URL formats
   const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/
   const match = url.match(regExp)
   const videoId = match && match[2].length === 11 ? match[2] : null
@@ -39,7 +38,14 @@ export default function LibraryPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   
-  // Library is now always accessible - no 70% restriction
+  const handleAddVideo = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    
+    if (!newVideo.title.trim() || !newVideo.youtube_url.trim()) {
+      setError('Please fill in all fields')
+      return
+    }
     
     // Validate YouTube URL
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/
@@ -71,30 +77,6 @@ export default function LibraryPage() {
     } finally {
       setIsSubmitting(false)
     }
-  }
-  
-  if (!isUnlocked) {
-    return (
-      <div className="min-h-screen pegboard-bg flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-destructive font-bold tracking-wider mb-4">
-            ACCESS DENIED
-          </p>
-          <p className="text-muted-foreground text-sm mb-2">
-            Complete at least 70% of today&apos;s tasks to unlock
-          </p>
-          <p className="text-2xl font-mono font-bold text-destructive mb-6">
-            Current: {progress?.percent ?? 0}%
-          </p>
-          <Link 
-            href="/"
-            className="inline-block px-6 py-3 border border-border hover:bg-secondary/30 transition-colors"
-          >
-            RETURN TO LOCK SCREEN
-          </Link>
-        </div>
-      </div>
-    )
   }
   
   // Video Player View
@@ -249,7 +231,6 @@ export default function LibraryPage() {
                   onClick={() => setSelectedVideo(video)}
                   className="border border-border bg-card text-left hover:bg-secondary/30 transition-colors overflow-hidden group"
                 >
-                  {/* Thumbnail */}
                   {thumbnail && (
                     <div className="relative aspect-video bg-secondary overflow-hidden">
                       <img 

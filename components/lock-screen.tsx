@@ -44,7 +44,7 @@ export function LockScreen() {
         mutate('/api/tasks/workload')
       ])
     } catch (err) {
-      console.error('[v0] Complete task error:', err)
+      console.error('Complete task error:', err)
     }
   }
   
@@ -64,7 +64,7 @@ export function LockScreen() {
         mutate('/api/tasks/workload')
       ])
     } catch (err) {
-      console.error('[v0] Fail task error:', err)
+      console.error('Fail task error:', err)
     }
   }
   
@@ -80,7 +80,7 @@ export function LockScreen() {
         mutate('/api/tasks/workload')
       ])
     } catch (err) {
-      console.error('[v0] Delete task error:', err)
+      console.error('Delete task error:', err)
     }
   }
   
@@ -92,7 +92,7 @@ export function LockScreen() {
   if (tasksError || progressError) {
     return (
       <div className="min-h-screen pegboard-bg flex items-center justify-center">
-        <p className="text-destructive">SYSTEM ERROR: Failed to load data</p>
+        <p className="text-destructive font-mono text-sm">SYSTEM ERROR: Failed to load data</p>
       </div>
     )
   }
@@ -102,29 +102,29 @@ export function LockScreen() {
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
       {/* Header Bar */}
-      <div className="fixed top-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-sm border-b border-border px-4 py-2">
+      <div className="fixed top-0 left-0 right-0 z-[70] bg-background/98 backdrop-blur-md border-b border-border px-4 py-2">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Zap className="w-4 h-4 text-[#00ff88]" />
-            <h1 className="text-[10px] tracking-[0.3em] text-muted-foreground uppercase">
+            <h1 className="text-[10px] tracking-[0.3em] text-muted-foreground uppercase font-medium">
               Focus OS
             </h1>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-[10px] tracking-wider text-muted-foreground">
+          <div className="flex items-center gap-4">
+            <span className="text-[10px] tracking-wider text-muted-foreground font-mono">
               {progress?.completed ?? 0}/{progress?.total ?? 0} DONE
             </span>
             {planningWindow?.open && (
               <Link 
                 href="/plan"
-                className="text-[10px] tracking-wider text-[#ffaa00] hover:text-[#ffaa00]/80 transition-colors uppercase"
+                className="text-[10px] tracking-wider text-[#ffaa00] hover:text-[#ffaa00]/80 transition-colors uppercase font-medium"
               >
                 [PLANNING]
               </Link>
             )}
             <Link 
               href="/library"
-              className="text-[10px] tracking-wider text-[#00ff88] hover:text-[#00ff88]/80 transition-colors uppercase"
+              className="text-[10px] tracking-wider text-[#00ff88] hover:text-[#00ff88]/80 transition-colors uppercase font-medium"
             >
               [LIBRARY]
             </Link>
@@ -135,12 +135,12 @@ export function LockScreen() {
       {/* Infinite Canvas with Mindmap Modules */}
       <div className="w-full h-screen pt-10 pb-8">
         <InfiniteCanvas>
-          {/* Clock Module */}
+          {/* Clock Module - Center Top */}
           <MindmapModule
             id="clock"
             title="System Time"
             icon={<Clock className="w-3 h-3" />}
-            defaultPosition={{ x: 60, y: 60 }}
+            defaultPosition={{ x: -140, y: -200 }}
             accentColor="#00ff88"
             className="w-72"
           >
@@ -158,12 +158,12 @@ export function LockScreen() {
             )}
           </MindmapModule>
 
-          {/* Progress Module */}
+          {/* Progress Module - Left Side */}
           <MindmapModule
             id="progress"
             title="Progress"
             icon={<Target className="w-3 h-3" />}
-            defaultPosition={{ x: 60, y: 280 }}
+            defaultPosition={{ x: -400, y: 40 }}
             accentColor="#00ff88"
             className="w-80"
           >
@@ -174,14 +174,14 @@ export function LockScreen() {
             />
           </MindmapModule>
 
-          {/* Task List Module */}
+          {/* Task List Module - Center */}
           <MindmapModule
             id="tasks"
             title="Today's Tasks"
             icon={<ListTodo className="w-3 h-3" />}
-            defaultPosition={{ x: 380, y: 60 }}
+            defaultPosition={{ x: -200, y: 40 }}
             accentColor="#ffffff"
-            className="w-[400px]"
+            className="w-[380px]"
           >
             {/* Add Task Button */}
             <div className="mb-3">
@@ -197,7 +197,7 @@ export function LockScreen() {
               )}
             </div>
             
-            <div className="max-h-[400px] overflow-y-auto space-y-1.5 pr-1">
+            <div className="max-h-[360px] overflow-y-auto space-y-1.5 pr-1">
               {!tasks ? (
                 <div className="p-6 text-center text-muted-foreground text-xs">
                   LOADING...
@@ -223,14 +223,14 @@ export function LockScreen() {
             </div>
           </MindmapModule>
 
-          {/* Pomodoro Timer Module */}
+          {/* Pomodoro Timer Module - Right Side */}
           <MindmapModule
             id="pomodoro"
             title="Pomodoro"
             icon={<Timer className="w-3 h-3" />}
-            defaultPosition={{ x: 820, y: 60 }}
+            defaultPosition={{ x: 220, y: -200 }}
             accentColor="#ff6b6b"
-            className="w-64"
+            className="w-60"
           >
             <PomodoroTimer onSessionComplete={handlePomodoroComplete} />
           </MindmapModule>
@@ -240,9 +240,9 @@ export function LockScreen() {
             id="workload"
             title="Workload"
             icon={<BarChart3 className="w-3 h-3" />}
-            defaultPosition={{ x: 820, y: 340 }}
+            defaultPosition={{ x: 220, y: 40 }}
             accentColor="#ffaa00"
-            className="w-64"
+            className="w-60"
           >
             <WorkloadPanel />
           </MindmapModule>
@@ -250,9 +250,9 @@ export function LockScreen() {
           {/* Study Stats Module */}
           <MindmapModule
             id="stats"
-            title="Stats"
+            title="Session Stats"
             icon={<BarChart3 className="w-3 h-3" />}
-            defaultPosition={{ x: 60, y: 450 }}
+            defaultPosition={{ x: -400, y: 220 }}
             accentColor="#a78bfa"
             className="w-80"
           >
@@ -264,22 +264,22 @@ export function LockScreen() {
             id="links"
             title="Quick Access"
             icon={<Link2 className="w-3 h-3" />}
-            defaultPosition={{ x: 380, y: 520 }}
+            defaultPosition={{ x: 220, y: 240 }}
             accentColor="#60a5fa"
-            className="w-72"
+            className="w-60"
           >
             <div className="space-y-2">
               {planningWindow?.open && (
                 <Link 
                   href="/plan"
-                  className="block w-full py-2 border border-[#ffaa00] text-[#ffaa00] text-center text-[10px] font-bold uppercase tracking-wider hover:bg-[#ffaa00]/10 transition-colors"
+                  className="block w-full py-2.5 border border-[#ffaa00] text-[#ffaa00] text-center text-[10px] font-bold uppercase tracking-wider hover:bg-[#ffaa00]/10 transition-colors"
                 >
                   PLAN TOMORROW
                 </Link>
               )}
               <Link 
                 href="/library"
-                className="flex items-center justify-center gap-2 w-full py-2 border border-[#00ff88] text-[#00ff88] text-center text-[10px] font-bold uppercase tracking-wider hover:bg-[#00ff88]/10 transition-colors"
+                className="flex items-center justify-center gap-2 w-full py-2.5 border border-[#00ff88] text-[#00ff88] text-center text-[10px] font-bold uppercase tracking-wider hover:bg-[#00ff88]/10 transition-colors"
               >
                 <Book className="w-3 h-3" />
                 STUDY LIBRARY
@@ -290,8 +290,8 @@ export function LockScreen() {
       </div>
 
       {/* Footer */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-sm border-t border-border px-4 py-1.5">
-        <p className="text-[9px] text-muted-foreground text-center tracking-[0.2em] uppercase">
+      <div className="fixed bottom-0 left-0 right-0 z-[70] bg-background/98 backdrop-blur-md border-t border-border px-4 py-1.5">
+        <p className="text-[9px] text-muted-foreground text-center tracking-[0.2em] uppercase font-medium">
           No shortcuts. No excuses. Only results.
         </p>
       </div>

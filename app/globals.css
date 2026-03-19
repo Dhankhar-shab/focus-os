@@ -99,12 +99,12 @@
 
 /* Scrollbar styling */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0a0a0a;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -114,4 +114,31 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: #444;
+}
+
+/* Smooth module transitions */
+.module-dragging {
+  will-change: transform, left, top;
+}
+
+/* Alignment guide animation */
+@keyframes pulse-guide {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.8; }
+}
+
+.alignment-guide {
+  animation: pulse-guide 0.5s ease-in-out infinite;
+}
+
+/* Canvas optimization */
+.canvas-content {
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+/* Prevent text selection during drag */
+.no-select {
+  user-select: none;
+  -webkit-user-select: none;
 }

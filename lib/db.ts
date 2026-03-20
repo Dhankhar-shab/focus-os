@@ -2,8 +2,12 @@ import fs from 'fs'
 import path from 'path'
 import { Task, Video, StudySession } from './types'
 
-// Database file path
-const dbPath = path.join(process.cwd(), 'data', 'db.json')
+// JSON-based database - no native modules required
+// Database file path - use /tmp in production (Vercel), local in dev
+const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1'
+const dbPath = isProduction 
+  ? path.join('/tmp', 'db.json')
+  : path.join(process.cwd(), 'data', 'db.json')
 const dataDir = path.dirname(dbPath)
 
 // Database structure

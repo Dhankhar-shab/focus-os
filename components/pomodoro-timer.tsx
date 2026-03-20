@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { Play, Pause, RotateCcw, Settings } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 interface PomodoroTimerProps {
   onSessionComplete?: (minutes: number, subject?: string) => void
@@ -22,9 +23,9 @@ const DEFAULT_SETTINGS: TimerSettings = {
 }
 
 const MODE_CONFIG: Record<TimerMode, { label: string; color: string; key: keyof TimerSettings }> = {
-  work: { label: 'FOCUS', color: '#ff6b6b', key: 'work' },
-  break: { label: 'BREAK', color: '#00ff88', key: 'break' },
-  longBreak: { label: 'LONG', color: '#60a5fa', key: 'longBreak' }
+  work: { label: 'Focus', color: '#ff6b6b', key: 'work' },
+  break: { label: 'Break', color: 'var(--success)', key: 'break' },
+  longBreak: { label: 'Long Break', color: 'var(--primary)', key: 'longBreak' }
 }
 
 export function PomodoroTimer({ onSessionComplete }: PomodoroTimerProps) {
@@ -39,7 +40,6 @@ export function PomodoroTimer({ onSessionComplete }: PomodoroTimerProps) {
   const currentConfig = MODE_CONFIG[mode]
   const currentDuration = settings[currentConfig.key] * 60
   
-  // Load saved settings
   useEffect(() => {
     const saved = localStorage.getItem('pomodoro-settings')
     if (saved) {
@@ -80,8 +80,8 @@ export function PomodoroTimer({ onSessionComplete }: PomodoroTimerProps) {
     
     if (typeof window !== 'undefined' && 'Notification' in window) {
       if (Notification.permission === 'granted') {
-        new Notification('Pomodoro', {
-          body: mode === 'work' ? 'Break time!' : 'Back to work!',
+        new Notification('Focus Timer', {
+          body: mode === 'work' ? 'Time for a break!' : 'Ready to focus?',
         })
       }
     }
@@ -133,61 +133,50 @@ export function PomodoroTimer({ onSessionComplete }: PomodoroTimerProps) {
   
   if (showSettings) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-4 animate-fade-in">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[10px] tracking-wider text-muted-foreground uppercase">Timer Settings</span>
+          <span className="text-sm font-medium text-foreground">Timer Settings</span>
         </div>
         
-        {/* Settings Inputs */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Focus (min)</label>
-            <input
-              type="number"
-              min={1}
-              max={120}
-              value={tempSettings.work}
-              onChange={(e) => setTempSettings(prev => ({ ...prev, work: Math.max(1, parseInt(e.target.value) || 1) }))}
-              className="w-16 px-2 py-1 bg-secondary/50 border border-border text-center text-sm focus:outline-none focus:border-[#ff6b6b]"
-            />
-          </div>
-          <div className="flex items-center justify-between">
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Break (min)</label>
-            <input
-              type="number"
-              min={1}
-              max={60}
-              value={tempSettings.break}
-              onChange={(e) => setTempSettings(prev => ({ ...prev, break: Math.max(1, parseInt(e.target.value) || 1) }))}
-              className="w-16 px-2 py-1 bg-secondary/50 border border-border text-center text-sm focus:outline-none focus:border-[#00ff88]"
-            />
-          </div>
-          <div className="flex items-center justify-between">
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Long Break (min)</label>
-            <input
-              type="number"
-              min={1}
-              max={60}
-              value={tempSettings.longBreak}
-              onChange={(e) => setTempSettings(prev => ({ ...prev, longBreak: Math.max(1, parseInt(e.target.value) || 1) }))}
-              className="w-16 px-2 py-1 bg-secondary/50 border border-border text-center text-sm focus:outline-none focus:border-[#60a5fa]"
-            />
-          </div>
+        <div className="space-y-3">
+          {[
+            { key: 'work', label: 'Focus Duration', color: MODE_CONFIG.work.color },
+            { key: 'break', label: 'Break Duration', color: MODE_CONFIG.break.color },
+            { key: 'longBreak', label: 'Long Break', color: MODE_CONFIG.longBreak.color }
+          ].map(({ key, label, color }) => (
+            <div key={key} className="flex items-center justify-between">
+              <label className="text-xs text-muted-foreground">{label}</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={120}
+                  value={tempSettings[key as keyof TimerSettings]}
+                  onChange={(e) => setTempSettings(prev => ({ 
+                    ...prev, 
+                    [key]: Math.max(1, parseInt(e.target.value) || 1) 
+                  }))}
+                  className="w-16 px-3 py-2 bg-secondary border border-border rounded-xl text-center text-sm font-medium focus:border-primary focus:ring-2 focus:ring-primary/20 transition-apple"
+                  style={{ borderColor: `color-mix(in srgb, ${color} 30%, var(--border))` }}
+                />
+                <span className="text-xs text-muted-foreground">min</span>
+              </div>
+            </div>
+          ))}
         </div>
         
-        {/* Settings Actions */}
-        <div className="flex gap-1.5 pt-2">
-          <button
-            onClick={handleSaveSettings}
-            className="flex-1 py-2 bg-[#00ff88] text-background text-[10px] font-bold tracking-wider hover:opacity-90 transition-opacity"
-          >
-            SAVE
-          </button>
+        <div className="flex gap-2 pt-2">
           <button
             onClick={handleCancelSettings}
-            className="flex-1 py-2 bg-secondary text-foreground text-[10px] font-bold tracking-wider hover:bg-secondary/80 transition-colors"
+            className="flex-1 py-2.5 rounded-xl bg-secondary text-sm font-medium hover:bg-secondary/80 transition-apple-fast press-effect"
           >
-            CANCEL
+            Cancel
+          </button>
+          <button
+            onClick={handleSaveSettings}
+            className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-apple-fast press-effect"
+          >
+            Save
           </button>
         </div>
       </div>
@@ -195,18 +184,19 @@ export function PomodoroTimer({ onSessionComplete }: PomodoroTimerProps) {
   }
   
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* Mode Selector */}
-      <div className="flex gap-0.5">
+      <div className="flex gap-1 p-1 bg-secondary/50 rounded-2xl">
         {(Object.keys(MODE_CONFIG) as TimerMode[]).map(m => (
           <button
             key={m}
             onClick={() => switchMode(m)}
-            className={`flex-1 py-1 text-[9px] tracking-wider uppercase transition-colors ${
+            className={cn(
+              "flex-1 py-2 rounded-xl text-xs font-medium transition-apple press-effect",
               mode === m 
-                ? 'text-background' 
-                : 'bg-secondary/30 text-muted-foreground hover:bg-secondary/50'
-            }`}
+                ? "text-white shadow-sm" 
+                : "text-muted-foreground hover:text-foreground"
+            )}
             style={mode === m ? { backgroundColor: MODE_CONFIG[m].color } : undefined}
           >
             {MODE_CONFIG[m].label}
@@ -215,68 +205,96 @@ export function PomodoroTimer({ onSessionComplete }: PomodoroTimerProps) {
       </div>
       
       {/* Timer Display */}
-      <div className="text-center py-2">
+      <div className="text-center py-6">
         <div 
-          className="text-3xl font-bold tracking-wider mb-1"
+          className="text-5xl font-bold tracking-tighter mb-2 transition-apple font-mono"
           style={{ color: currentConfig.color }}
         >
           {formatTime(timeLeft)}
         </div>
-        <div className="text-[9px] text-muted-foreground tracking-wider uppercase">
-          {currentConfig.label} ({settings[currentConfig.key]} MIN)
+        <div className="text-xs text-muted-foreground">
+          {settings[currentConfig.key]} minute {currentConfig.label.toLowerCase()}
         </div>
       </div>
       
-      {/* Progress Bar */}
-      <div className="h-0.5 bg-secondary overflow-hidden">
-        <div 
-          className="h-full transition-all duration-1000"
-          style={{ width: `${progress}%`, backgroundColor: currentConfig.color }}
-        />
+      {/* Circular Progress */}
+      <div className="relative mx-auto w-full max-w-[200px] aspect-square">
+        <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+          {/* Background circle */}
+          <circle
+            cx="50"
+            cy="50"
+            r="45"
+            fill="none"
+            stroke="var(--secondary)"
+            strokeWidth="6"
+          />
+          {/* Progress circle */}
+          <circle
+            cx="50"
+            cy="50"
+            r="45"
+            fill="none"
+            stroke={currentConfig.color}
+            strokeWidth="6"
+            strokeLinecap="round"
+            strokeDasharray={`${2 * Math.PI * 45}`}
+            strokeDashoffset={`${2 * Math.PI * 45 * (1 - progress / 100)}`}
+            className="transition-all duration-1000 ease-linear"
+            style={{
+              filter: `drop-shadow(0 0 8px ${currentConfig.color}40)`
+            }}
+          />
+        </svg>
+        
+        {/* Center content */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-xs text-muted-foreground mb-1">{Math.round(progress)}%</span>
+          <span className="text-lg font-semibold" style={{ color: currentConfig.color }}>
+            {sessions}
+          </span>
+          <span className="text-[10px] text-muted-foreground">sessions</span>
+        </div>
       </div>
       
       {/* Controls */}
-      <div className="flex gap-1.5">
+      <div className="flex gap-2">
         <button
           onClick={toggleTimer}
-          className={`flex-1 py-2 text-xs font-bold tracking-wider transition-colors flex items-center justify-center gap-1.5 ${
+          className={cn(
+            "flex-1 py-3.5 rounded-2xl text-sm font-semibold transition-apple press-effect flex items-center justify-center gap-2",
             isRunning 
-              ? 'bg-secondary text-foreground hover:bg-secondary/80' 
-              : 'text-background hover:opacity-90'
-          }`}
+              ? "bg-secondary text-foreground hover:bg-secondary/80" 
+              : "text-white hover:opacity-90"
+          )}
           style={!isRunning ? { backgroundColor: currentConfig.color } : undefined}
         >
           {isRunning ? (
             <>
-              <Pause className="w-3 h-3" />
-              PAUSE
+              <Pause className="w-4 h-4" />
+              Pause
             </>
           ) : (
             <>
-              <Play className="w-3 h-3" />
-              START
+              <Play className="w-4 h-4" />
+              Start
             </>
           )}
         </button>
         <button
           onClick={resetTimer}
-          className="px-3 py-2 bg-secondary/50 text-muted-foreground hover:bg-secondary transition-colors"
+          className="p-3.5 rounded-2xl bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground transition-apple-fast press-effect"
           title="Reset"
         >
-          <RotateCcw className="w-3 h-3" />
+          <RotateCcw className="w-4 h-4" />
         </button>
         <button
           onClick={() => setShowSettings(true)}
-          className="px-3 py-2 bg-secondary/50 text-muted-foreground hover:bg-secondary transition-colors"
+          className="p-3.5 rounded-2xl bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground transition-apple-fast press-effect"
           title="Settings"
         >
-          <Settings className="w-3 h-3" />
+          <Settings className="w-4 h-4" />
         </button>
-      </div>
-      
-      {/* Session Count */}
-      <div className="text-center text-[10px] text-muted-foreground">
-        <span className="text-foreground font-bold">{sessions}</span> sessions today
       </div>
     </div>
   )

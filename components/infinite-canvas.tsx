@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect, ReactNode, createContext, useContext } from 'react'
 import { Minus, Plus, Maximize2, Grid3X3 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 interface ModuleRect {
   id: string
@@ -38,7 +39,7 @@ interface InfiniteCanvasProps {
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 2.5
 const ZOOM_SENSITIVITY = 0.0015
-const GRID_SIZE = 20
+const GRID_SIZE = 24
 
 export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -57,7 +58,6 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
   
   const animationRef = useRef<number | null>(null)
 
-  // Smooth animation loop
   useEffect(() => {
     const animate = () => {
       const zoomDiff = targetZoom - zoom
@@ -65,7 +65,7 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
       const panYDiff = targetPan.y - pan.y
       
       const threshold = 0.001
-      const smoothing = 0.15
+      const smoothing = 0.12
       
       if (Math.abs(zoomDiff) > threshold || Math.abs(panXDiff) > 0.5 || Math.abs(panYDiff) > 0.5) {
         setZoom(prev => prev + zoomDiff * smoothing)
@@ -86,7 +86,6 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     }
   }, [targetZoom, targetPan, zoom, pan])
 
-  // Load saved state
   useEffect(() => {
     const savedZoom = localStorage.getItem('canvas-zoom')
     const savedPan = localStorage.getItem('canvas-pan')
@@ -108,7 +107,6 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     setIsLoaded(true)
   }, [])
 
-  // Save state (debounced)
   useEffect(() => {
     if (!isLoaded) return
     const timeout = setTimeout(() => {
@@ -119,7 +117,6 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     return () => clearTimeout(timeout)
   }, [targetZoom, targetPan, showGrid, isLoaded])
 
-  // Convert client coordinates to canvas coordinates
   const getCanvasPoint = useCallback((clientX: number, clientY: number) => {
     const container = containerRef.current
     if (!container) return { x: 0, y: 0 }
@@ -130,7 +127,6 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     return { x, y }
   }, [zoom, pan])
 
-  // Get all module positions for alignment
   const getAllModulePositions = useCallback((): ModuleRect[] => {
     const positions: ModuleRect[] = []
     modulesRef.current.forEach((element, id) => {
@@ -158,9 +154,7 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     modulesRef.current.delete(id)
   }, [])
 
-  // Smooth zoom with cursor focus - fixed to prevent shifting
   const handleWheel = useCallback((e: React.WheelEvent) => {
-    // Skip if zoom is disabled (hovering over scrollable content)
     if (!zoomEnabled) return
     
     e.preventDefault()
@@ -170,22 +164,16 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     if (!container) return
     
     const rect = container.getBoundingClientRect()
-    
-    // Mouse position relative to container
     const mouseX = e.clientX - rect.left
     const mouseY = e.clientY - rect.top
-    
-    // Current point under cursor in canvas space
     const pointX = (mouseX - targetPan.x) / targetZoom
     const pointY = (mouseY - targetPan.y) / targetZoom
     
-    // Calculate new zoom with smooth factor
     const delta = -e.deltaY * ZOOM_SENSITIVITY
     const newZoom = Math.max(MIN_ZOOM, Math.min(targetZoom * (1 + delta), MAX_ZOOM))
     
     if (newZoom === targetZoom) return
     
-    // Calculate new pan to keep the point under cursor fixed
     const newPanX = mouseX - pointX * newZoom
     const newPanY = mouseY - pointY * newZoom
     
@@ -193,9 +181,7 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     setTargetPan({ x: newPanX, y: newPanY })
   }, [targetZoom, targetPan, zoomEnabled])
 
-  // Panning
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    // Middle mouse, or alt+left click for panning
     if (e.button === 1 || (e.button === 0 && e.altKey)) {
       e.preventDefault()
       setIsPanning(true)
@@ -222,7 +208,6 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     e.preventDefault()
   }, [])
 
-  // Touch support for pinch zoom
   const touchRef = useRef<{ 
     startX: number
     startY: number
@@ -302,7 +287,6 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     touchRef.current.startDist = undefined
   }, [])
 
-  // Zoom controls
   const handleZoomIn = useCallback(() => {
     const container = containerRef.current
     if (!container) return
@@ -346,7 +330,6 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
     setTargetPan({ x: 0, y: 0 })
   }, [])
 
-  // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
@@ -384,7 +367,10 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
       <div className="relative w-full h-full overflow-hidden bg-background">
         <div
           ref={containerRef}
-          className={`w-full h-full ${isPanning ? 'cursor-grabbing' : 'cursor-default'}`}
+          className={cn(
+            "w-full h-full",
+            isPanning ? 'cursor-grabbing' : 'cursor-default'
+          )}
           onWheel={handleWheel}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
@@ -396,12 +382,11 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
           onTouchEnd={handleTouchEnd}
           style={{ touchAction: 'none' }}
         >
-          {/* Grid Background - Moves with pan/zoom */}
+          {/* Grid Background */}
           {showGrid && (
             <div 
-              className="absolute inset-0 pointer-events-none"
+              className="absolute inset-0 pointer-events-none canvas-grid"
               style={{
-                backgroundImage: `radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)`,
                 backgroundSize: `${GRID_SIZE * zoom}px ${GRID_SIZE * zoom}px`,
                 backgroundPosition: `${pan.x % (GRID_SIZE * zoom)}px ${pan.y % (GRID_SIZE * zoom)}px`
               }}
@@ -416,52 +401,65 @@ export function InfiniteCanvas({ children }: InfiniteCanvasProps) {
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`
             }}
           >
-            {/* Center reference */}
-            <div className="absolute w-1 h-1 -translate-x-0.5 -translate-y-0.5 rounded-full bg-muted-foreground/20" />
+            <div className="absolute w-2 h-2 -translate-x-1 -translate-y-1 rounded-full bg-primary/20" />
             {children}
           </div>
         </div>
 
-        {/* Zoom Controls */}
-        <div className="fixed bottom-16 right-4 z-50 flex flex-col bg-background/95 backdrop-blur-sm border border-border rounded-sm overflow-hidden shadow-lg">
+        {/* Zoom Controls - Glass Effect */}
+        <div className="fixed bottom-20 right-6 z-50 glass border border-border/50 rounded-2xl overflow-hidden shadow-lg animate-fade-in">
           <button
             onClick={handleZoomIn}
-            className="p-2.5 hover:bg-secondary transition-colors border-b border-border"
-            title="Zoom In (Ctrl +)"
+            className="p-3 hover:bg-secondary/50 transition-apple-fast border-b border-border/30 block w-full press-effect"
+            title="Zoom In"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 mx-auto" />
           </button>
-          <div className="text-center text-[10px] text-muted-foreground py-1.5 border-b border-border font-mono bg-secondary/30">
+          <div className="px-3 py-2 text-center text-xs text-muted-foreground font-mono border-b border-border/30 bg-muted/30">
             {Math.round(zoom * 100)}%
           </div>
           <button
             onClick={handleZoomOut}
-            className="p-2.5 hover:bg-secondary transition-colors border-b border-border"
-            title="Zoom Out (Ctrl -)"
+            className="p-3 hover:bg-secondary/50 transition-apple-fast border-b border-border/30 block w-full press-effect"
+            title="Zoom Out"
           >
-            <Minus className="w-4 h-4" />
+            <Minus className="w-4 h-4 mx-auto" />
           </button>
           <button
             onClick={handleResetView}
-            className="p-2.5 hover:bg-secondary transition-colors border-b border-border"
-            title="Reset View (Ctrl 0)"
+            className="p-3 hover:bg-secondary/50 transition-apple-fast border-b border-border/30 block w-full press-effect"
+            title="Reset View"
           >
-            <Maximize2 className="w-4 h-4" />
+            <Maximize2 className="w-4 h-4 mx-auto" />
           </button>
           <button
             onClick={() => setShowGrid(prev => !prev)}
-            className={`p-2.5 hover:bg-secondary transition-colors ${showGrid ? 'text-[#00ff88]' : ''}`}
-            title="Toggle Grid (G)"
+            className={cn(
+              "p-3 hover:bg-secondary/50 transition-apple-fast block w-full press-effect",
+              showGrid && "text-primary"
+            )}
+            title="Toggle Grid"
           >
-            <Grid3X3 className="w-4 h-4" />
+            <Grid3X3 className="w-4 h-4 mx-auto" />
           </button>
         </div>
 
-        {/* Navigation Hint */}
-        <div className="fixed bottom-16 left-4 z-50 text-[9px] text-muted-foreground/70 bg-background/95 backdrop-blur-sm border border-border px-2.5 py-2 space-y-0.5 rounded-sm shadow-lg">
-          <div>SCROLL: ZOOM</div>
-          <div>ALT+DRAG: PAN</div>
-          <div>G: TOGGLE GRID</div>
+        {/* Navigation Hint - Glass Effect */}
+        <div className="fixed bottom-20 left-6 z-50 glass border border-border/50 rounded-2xl px-4 py-3 shadow-lg animate-fade-in">
+          <div className="space-y-1 text-[10px] text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <kbd className="px-1.5 py-0.5 rounded bg-secondary/80 font-mono text-[9px]">Scroll</kbd>
+              <span>Zoom</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <kbd className="px-1.5 py-0.5 rounded bg-secondary/80 font-mono text-[9px]">Alt+Drag</kbd>
+              <span>Pan</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <kbd className="px-1.5 py-0.5 rounded bg-secondary/80 font-mono text-[9px]">G</kbd>
+              <span>Toggle Grid</span>
+            </div>
+          </div>
         </div>
       </div>
     </CanvasContext.Provider>

@@ -13,7 +13,7 @@ import { QuickTaskForm } from './quick-task-form'
 import { WorkloadPanel } from './workload-panel'
 import { StudyStats } from './study-stats'
 import Link from 'next/link'
-import { Clock, Target, ListTodo, Timer, BarChart3, Book, Link2, Zap } from 'lucide-react'
+import { Clock, Target, ListTodo, Timer, BarChart3, Book, Link2, Sparkles, Plus } from 'lucide-react'
 
 const fetcher = (url: string) => fetch(url).then(res => res.json())
 
@@ -86,7 +86,13 @@ export function LockScreen() {
   if (tasksError || progressError) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-destructive text-sm">SYSTEM ERROR: Failed to load data</p>
+        <div className="text-center animate-fade-in">
+          <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-destructive/10 flex items-center justify-center">
+            <span className="text-destructive text-xl">!</span>
+          </div>
+          <p className="text-foreground font-medium mb-1">Connection Error</p>
+          <p className="text-muted-foreground text-sm">Unable to load your data</p>
+        </div>
       </div>
     )
   }
@@ -95,56 +101,60 @@ export function LockScreen() {
   
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
-      {/* Header Bar */}
-      <header className="fixed top-0 left-0 right-0 z-[70] bg-background/95 backdrop-blur-md border-b border-border px-4 py-2">
+      {/* Header Bar - Glass Effect */}
+      <header className="fixed top-0 left-0 right-0 z-[70] glass border-b border-border/50 px-6 py-3">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Zap className="w-4 h-4 text-[#00ff88]" />
-            <h1 className="text-xs tracking-wider text-muted-foreground uppercase font-medium">
-              Focus OS
-            </h1>
+            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
+              <Sparkles className="w-4 h-4 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-sm font-semibold text-foreground tracking-tight">
+                Focus
+              </h1>
+              <p className="text-[10px] text-muted-foreground">
+                {progress?.completed ?? 0} of {progress?.total ?? 0} completed
+              </p>
+            </div>
           </div>
-          <nav className="flex items-center gap-4">
-            <span className="text-xs tracking-wider text-muted-foreground font-mono">
-              {progress?.completed ?? 0}/{progress?.total ?? 0} DONE
-            </span>
+          <nav className="flex items-center gap-2">
             {planningWindow?.open && (
               <Link 
                 href="/plan"
-                className="text-xs tracking-wider text-[#ffaa00] hover:text-[#ffaa00]/80 transition-colors uppercase font-medium"
+                className="px-4 py-2 rounded-full text-xs font-medium bg-warning/10 text-warning hover:bg-warning/20 transition-apple-fast press-effect"
               >
-                [PLANNING]
+                Plan Tomorrow
               </Link>
             )}
             <Link 
               href="/library"
-              className="text-xs tracking-wider text-[#00ff88] hover:text-[#00ff88]/80 transition-colors uppercase font-medium"
+              className="px-4 py-2 rounded-full text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-apple-fast press-effect"
             >
-              [LIBRARY]
+              Library
             </Link>
           </nav>
         </div>
       </header>
 
       {/* Infinite Canvas */}
-      <main className="w-full h-screen pt-10 pb-8">
+      <main className="w-full h-screen pt-14 pb-12">
         <InfiniteCanvas>
           {/* Clock Module - Center Top */}
           <MindmapModule
             id="clock"
-            title="System Time"
-            icon={<Clock className="w-3 h-3" />}
-            defaultPosition={{ x: -140, y: -200 }}
-            defaultSize={{ width: 280, height: 160 }}
-            accentColor="#00ff88"
-            minWidth={240}
-            minHeight={120}
+            title="Time"
+            icon={<Clock className="w-3.5 h-3.5" />}
+            defaultPosition={{ x: -160, y: -220 }}
+            defaultSize={{ width: 320, height: 180 }}
+            accentColor="var(--primary)"
+            minWidth={280}
+            minHeight={140}
           >
             <TimeDisplay />
             {isComplete && (
-              <div className="mt-3 p-2.5 border border-[#00ff88] bg-[#00ff88]/5 text-center rounded-sm">
-                <p className="text-[#00ff88] text-sm font-bold tracking-wider">ALL COMPLETE</p>
-                <p className="text-muted-foreground text-xs mt-0.5">Well done.</p>
+              <div className="mt-4 p-4 rounded-2xl bg-success/10 border border-success/20 text-center animate-spring-in">
+                <p className="text-success text-base font-semibold">All Tasks Complete</p>
+                <p className="text-muted-foreground text-xs mt-1">Great work today!</p>
               </div>
             )}
           </MindmapModule>
@@ -153,12 +163,12 @@ export function LockScreen() {
           <MindmapModule
             id="progress"
             title="Progress"
-            icon={<Target className="w-3 h-3" />}
-            defaultPosition={{ x: -460, y: 0 }}
-            defaultSize={{ width: 300, height: 180 }}
-            accentColor="#00ff88"
-            minWidth={260}
-            minHeight={140}
+            icon={<Target className="w-3.5 h-3.5" />}
+            defaultPosition={{ x: -520, y: -20 }}
+            defaultSize={{ width: 340, height: 200 }}
+            accentColor="var(--success)"
+            minWidth={300}
+            minHeight={160}
           >
             <ProgressBar 
               percent={progress?.percent ?? 0}
@@ -170,35 +180,44 @@ export function LockScreen() {
           {/* Task List Module - Center */}
           <MindmapModule
             id="tasks"
-            title="Today's Tasks"
-            icon={<ListTodo className="w-3 h-3" />}
-            defaultPosition={{ x: -180, y: 0 }}
-            defaultSize={{ width: 360, height: 400 }}
-            accentColor="#ffffff"
-            minWidth={280}
-            minHeight={200}
+            title="Today"
+            icon={<ListTodo className="w-3.5 h-3.5" />}
+            defaultPosition={{ x: -160, y: -20 }}
+            defaultSize={{ width: 380, height: 440 }}
+            accentColor="var(--foreground)"
+            minWidth={320}
+            minHeight={240}
           >
             {/* Add Task Button */}
-            <div className="mb-3">
+            <div className="mb-4">
               {showAddTask ? (
-                <QuickTaskForm onClose={() => setShowAddTask(false)} />
+                <div className="animate-spring-in">
+                  <QuickTaskForm onClose={() => setShowAddTask(false)} />
+                </div>
               ) : (
                 <button
                   onClick={() => setShowAddTask(true)}
-                  className="w-full py-2 border border-dashed border-border text-muted-foreground text-xs tracking-wider hover:border-foreground hover:text-foreground transition-colors rounded-sm"
+                  className="w-full py-3 rounded-2xl border-2 border-dashed border-border text-muted-foreground text-sm font-medium hover:border-primary hover:text-primary hover:bg-primary/5 transition-apple flex items-center justify-center gap-2 press-effect"
                 >
-                  + ADD TASK
+                  <Plus className="w-4 h-4" />
+                  Add Task
                 </button>
               )}
             </div>
             
-            <div className="space-y-1.5">
+            <div className="space-y-2 stagger-children">
               {!tasks ? (
-                <div className="p-6 text-center text-muted-foreground text-xs">LOADING...</div>
+                <div className="py-12 text-center">
+                  <div className="w-8 h-8 mx-auto mb-3 rounded-full bg-muted animate-pulse" />
+                  <p className="text-muted-foreground text-sm">Loading tasks...</p>
+                </div>
               ) : tasks.length === 0 ? (
-                <div className="p-6 text-center border border-dashed border-border rounded-sm">
-                  <p className="text-muted-foreground text-xs mb-1">NO TASKS</p>
-                  <p className="text-xs text-muted-foreground">Add your first task above</p>
+                <div className="py-12 text-center animate-fade-in">
+                  <div className="w-16 h-16 mx-auto mb-4 rounded-3xl bg-muted/50 flex items-center justify-center">
+                    <ListTodo className="w-7 h-7 text-muted-foreground" />
+                  </div>
+                  <p className="text-foreground font-medium mb-1">No tasks yet</p>
+                  <p className="text-muted-foreground text-sm">Add your first task to get started</p>
                 </div>
               ) : (
                 tasks.map(task => (
@@ -217,13 +236,13 @@ export function LockScreen() {
           {/* Pomodoro Timer Module - Right Top */}
           <MindmapModule
             id="pomodoro"
-            title="Pomodoro"
-            icon={<Timer className="w-3 h-3" />}
-            defaultPosition={{ x: 200, y: -200 }}
-            defaultSize={{ width: 260, height: 280 }}
+            title="Focus Timer"
+            icon={<Timer className="w-3.5 h-3.5" />}
+            defaultPosition={{ x: 240, y: -220 }}
+            defaultSize={{ width: 300, height: 320 }}
             accentColor="#ff6b6b"
-            minWidth={220}
-            minHeight={240}
+            minWidth={260}
+            minHeight={280}
           >
             <PomodoroTimer onSessionComplete={handlePomodoroComplete} />
           </MindmapModule>
@@ -232,12 +251,12 @@ export function LockScreen() {
           <MindmapModule
             id="workload"
             title="Workload"
-            icon={<BarChart3 className="w-3 h-3" />}
-            defaultPosition={{ x: 200, y: 100 }}
-            defaultSize={{ width: 260, height: 200 }}
-            accentColor="#ffaa00"
-            minWidth={220}
-            minHeight={160}
+            icon={<BarChart3 className="w-3.5 h-3.5" />}
+            defaultPosition={{ x: 240, y: 120 }}
+            defaultSize={{ width: 300, height: 220 }}
+            accentColor="var(--warning)"
+            minWidth={260}
+            minHeight={180}
           >
             <WorkloadPanel />
           </MindmapModule>
@@ -246,12 +265,12 @@ export function LockScreen() {
           <MindmapModule
             id="stats"
             title="Session Stats"
-            icon={<BarChart3 className="w-3 h-3" />}
-            defaultPosition={{ x: -460, y: 200 }}
-            defaultSize={{ width: 300, height: 180 }}
+            icon={<BarChart3 className="w-3.5 h-3.5" />}
+            defaultPosition={{ x: -520, y: 200 }}
+            defaultSize={{ width: 340, height: 200 }}
             accentColor="#a78bfa"
-            minWidth={260}
-            minHeight={140}
+            minWidth={300}
+            minHeight={160}
           >
             <StudyStats sessions={pomodoroSessions} totalMinutes={totalMinutes} />
           </MindmapModule>
@@ -260,38 +279,38 @@ export function LockScreen() {
           <MindmapModule
             id="links"
             title="Quick Access"
-            icon={<Link2 className="w-3 h-3" />}
-            defaultPosition={{ x: 200, y: 320 }}
-            defaultSize={{ width: 260, height: 160 }}
-            accentColor="#60a5fa"
-            minWidth={220}
-            minHeight={120}
+            icon={<Link2 className="w-3.5 h-3.5" />}
+            defaultPosition={{ x: 240, y: 360 }}
+            defaultSize={{ width: 300, height: 180 }}
+            accentColor="var(--primary)"
+            minWidth={260}
+            minHeight={140}
           >
-            <div className="space-y-2">
+            <div className="space-y-3">
               {planningWindow?.open && (
                 <Link 
                   href="/plan"
-                  className="block w-full py-2.5 border border-[#ffaa00] text-[#ffaa00] text-center text-xs font-bold uppercase tracking-wider hover:bg-[#ffaa00]/10 transition-colors rounded-sm"
+                  className="block w-full py-3.5 rounded-2xl bg-warning/10 text-warning text-center text-sm font-semibold hover:bg-warning/20 transition-apple press-effect"
                 >
-                  PLAN TOMORROW
+                  Plan Tomorrow
                 </Link>
               )}
               <Link 
                 href="/library"
-                className="flex items-center justify-center gap-2 w-full py-2.5 border border-[#00ff88] text-[#00ff88] text-center text-xs font-bold uppercase tracking-wider hover:bg-[#00ff88]/10 transition-colors rounded-sm"
+                className="flex items-center justify-center gap-2.5 w-full py-3.5 rounded-2xl bg-primary/10 text-primary text-center text-sm font-semibold hover:bg-primary/20 transition-apple press-effect"
               >
-                <Book className="w-3 h-3" />
-                STUDY LIBRARY
+                <Book className="w-4 h-4" />
+                Study Library
               </Link>
             </div>
           </MindmapModule>
         </InfiniteCanvas>
       </main>
 
-      {/* Footer */}
-      <footer className="fixed bottom-0 left-0 right-0 z-[70] bg-background/95 backdrop-blur-md border-t border-border px-4 py-1.5">
-        <p className="text-[10px] text-muted-foreground text-center tracking-wider uppercase font-medium">
-          No shortcuts. No excuses. Only results.
+      {/* Footer - Glass Effect */}
+      <footer className="fixed bottom-0 left-0 right-0 z-[70] glass border-t border-border/50 px-6 py-2.5">
+        <p className="text-xs text-muted-foreground text-center font-medium">
+          Stay focused. Make progress. Achieve greatness.
         </p>
       </footer>
     </div>

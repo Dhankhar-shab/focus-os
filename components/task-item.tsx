@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Task } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { Trash2 } from 'lucide-react'
+import { Trash2, Check, X, ChevronRight } from 'lucide-react'
 
 interface TaskItemProps {
   task: Task
@@ -20,18 +20,12 @@ export function TaskItem({ task, onComplete, onFail, onDelete }: TaskItemProps) 
   const [error, setError] = useState('')
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   
-  const statusIcon = {
-    pending: '',
-    complete: '',
-    failed: ''
-  }
-  
   const handleComplete = async () => {
     setIsSubmitting(true)
     try {
       await onComplete(task.id)
     } catch (err) {
-      console.error('[v0] Task completion error:', err)
+      console.error('Task completion error:', err)
     } finally {
       setIsSubmitting(false)
       setExpanded(false)
@@ -40,7 +34,7 @@ export function TaskItem({ task, onComplete, onFail, onDelete }: TaskItemProps) 
   
   const handleFail = async () => {
     if (failReason.length < 80) {
-      setError(`Reason must be at least 80 characters (${failReason.length}/80)`)
+      setError(`Please write at least ${80 - failReason.length} more characters`)
       return
     }
     
@@ -49,7 +43,7 @@ export function TaskItem({ task, onComplete, onFail, onDelete }: TaskItemProps) 
     try {
       await onFail(task.id, failReason)
     } catch (err) {
-      console.error('[v0] Task fail error:', err)
+      console.error('Task fail error:', err)
       setError('Failed to mark task as failed')
     } finally {
       setIsSubmitting(false)
@@ -64,7 +58,7 @@ export function TaskItem({ task, onComplete, onFail, onDelete }: TaskItemProps) 
     try {
       await onDelete(task.id)
     } catch (err) {
-      console.error('[v0] Task delete error:', err)
+      console.error('Task delete error:', err)
     } finally {
       setIsSubmitting(false)
       setShowDeleteConfirm(false)
@@ -74,122 +68,155 @@ export function TaskItem({ task, onComplete, onFail, onDelete }: TaskItemProps) 
   return (
     <div 
       className={cn(
-        "border border-border transition-all",
-        task.is_penalty_task && "border-l-2 border-l-destructive",
-        task.status === 'complete' && "opacity-60",
-        task.status === 'failed' && "opacity-60 bg-destructive/5"
+        "rounded-2xl border transition-apple overflow-hidden",
+        task.status === 'pending' ? "bg-card/50 border-border/50 hover:border-border hover:bg-card" : "",
+        task.status === 'complete' && "bg-success/5 border-success/20",
+        task.status === 'failed' && "bg-destructive/5 border-destructive/20",
+        task.is_penalty_task && "border-l-4 border-l-destructive"
       )}
     >
       <div className="flex items-start">
         <button
           onClick={() => task.status === 'pending' && setExpanded(!expanded)}
-          className="flex-1 p-3 text-left flex items-start gap-3 hover:bg-secondary/30 transition-colors"
+          className="flex-1 p-4 text-left flex items-start gap-3 transition-apple-fast"
           disabled={task.status !== 'pending'}
         >
-          <span className={cn(
-            "w-2 h-2 mt-1.5 flex-shrink-0",
-            task.status === 'pending' && "bg-muted-foreground",
-            task.status === 'complete' && "bg-[#00ff88]",
+          {/* Status Indicator */}
+          <div className={cn(
+            "w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-0.5 transition-apple",
+            task.status === 'pending' && "bg-secondary border-2 border-border",
+            task.status === 'complete' && "bg-success",
             task.status === 'failed' && "bg-destructive"
-          )} />
+          )}>
+            {task.status === 'complete' && <Check className="w-3.5 h-3.5 text-white" />}
+            {task.status === 'failed' && <X className="w-3.5 h-3.5 text-white" />}
+          </div>
           
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className="text-[10px] px-1.5 py-0.5 bg-secondary uppercase tracking-wider">
+            {/* Tags */}
+            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
                 {task.subject}
               </span>
               {task.is_penalty_task && (
-                <span className="text-[10px] px-1.5 py-0.5 bg-destructive/20 text-destructive uppercase tracking-wider">
-                  PENALTY
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-medium">
+                  Penalty
                 </span>
               )}
             </div>
             
-            <p className="text-sm font-medium truncate">{task.chapter}</p>
-            <p className="text-xs text-muted-foreground truncate">{task.exact_outcome}</p>
+            {/* Title */}
+            <p className={cn(
+              "text-sm font-medium leading-snug",
+              task.status !== 'pending' && "line-through opacity-60"
+            )}>
+              {task.chapter}
+            </p>
             
+            {/* Description */}
+            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+              {task.exact_outcome}
+            </p>
+            
+            {/* Time Block */}
             {task.time_block_start && task.time_block_end && (
-              <p className="text-[10px] text-muted-foreground mt-1 font-mono">
+              <p className="text-[10px] text-muted-foreground mt-2 font-mono bg-muted/50 px-2 py-1 rounded-lg inline-block">
                 {task.time_block_start} - {task.time_block_end}
               </p>
             )}
           </div>
+          
+          {/* Expand Arrow */}
+          {task.status === 'pending' && (
+            <ChevronRight className={cn(
+              "w-5 h-5 text-muted-foreground transition-transform duration-300",
+              expanded && "rotate-90"
+            )} />
+          )}
         </button>
         
         {/* Delete Button */}
         {onDelete && task.status === 'pending' && (
           <button
             onClick={() => setShowDeleteConfirm(true)}
-            className="p-3 text-muted-foreground hover:text-destructive transition-colors"
+            className="p-4 text-muted-foreground hover:text-destructive transition-apple-fast"
             title="Delete task"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-4 h-4" />
           </button>
         )}
       </div>
       
       {/* Delete Confirmation */}
       {showDeleteConfirm && (
-        <div className="border-t border-border p-3 bg-destructive/5">
-          <p className="text-xs text-muted-foreground mb-2">Delete this task?</p>
+        <div className="border-t border-border/50 p-4 bg-destructive/5 animate-slide-down">
+          <p className="text-sm text-foreground mb-3">Delete this task?</p>
           <div className="flex gap-2">
             <button
               onClick={() => setShowDeleteConfirm(false)}
-              className="flex-1 py-2 bg-secondary text-xs font-bold uppercase tracking-wider hover:bg-secondary/80 transition-colors"
+              className="flex-1 py-2.5 rounded-xl bg-secondary text-sm font-medium hover:bg-secondary/80 transition-apple-fast press-effect"
             >
-              CANCEL
+              Cancel
             </button>
             <button
               onClick={handleDelete}
               disabled={isSubmitting}
-              className="flex-1 py-2 bg-destructive text-white text-xs font-bold uppercase tracking-wider hover:bg-destructive/90 transition-colors disabled:opacity-50"
+              className="flex-1 py-2.5 rounded-xl bg-destructive text-white text-sm font-medium hover:bg-destructive/90 transition-apple-fast press-effect disabled:opacity-50"
             >
-              {isSubmitting ? 'DELETING...' : 'DELETE'}
+              {isSubmitting ? 'Deleting...' : 'Delete'}
             </button>
           </div>
         </div>
       )}
       
+      {/* Action Panel */}
       {expanded && task.status === 'pending' && !showDeleteConfirm && (
-        <div className="border-t border-border p-3 bg-card">
+        <div className="border-t border-border/50 p-4 bg-muted/30 animate-slide-down">
           {!showFailForm ? (
             <div className="flex gap-2">
               <button
                 onClick={handleComplete}
                 disabled={isSubmitting}
-                className="flex-1 py-2 bg-[#00ff88] text-black text-xs font-bold uppercase tracking-wider hover:bg-[#00ff88]/90 transition-colors disabled:opacity-50"
+                className="flex-1 py-3 rounded-xl bg-success text-white text-sm font-semibold hover:bg-success/90 transition-apple-fast press-effect disabled:opacity-50 flex items-center justify-center gap-2"
               >
-                {isSubmitting ? 'MARKING...' : 'COMPLETE'}
+                <Check className="w-4 h-4" />
+                {isSubmitting ? 'Completing...' : 'Complete'}
               </button>
               <button
                 onClick={() => setShowFailForm(true)}
-                className="flex-1 py-2 bg-destructive text-white text-xs font-bold uppercase tracking-wider hover:bg-destructive/90 transition-colors"
+                className="flex-1 py-3 rounded-xl bg-destructive/10 text-destructive text-sm font-semibold hover:bg-destructive/20 transition-apple-fast press-effect flex items-center justify-center gap-2"
               >
-                FAILED
+                <X className="w-4 h-4" />
+                Failed
               </button>
             </div>
           ) : (
-            <div className="space-y-2">
-              <label className="block">
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground block mb-1">
-                  Why did you fail? (min 80 chars)
-                </span>
+            <div className="space-y-3 animate-fade-in">
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-2">
+                  What happened? (min 80 characters)
+                </label>
                 <textarea
                   value={failReason}
                   onChange={(e) => setFailReason(e.target.value)}
-                  className="w-full h-24 bg-secondary border border-border p-2 text-xs resize-none focus:outline-none focus:border-destructive"
-                  placeholder="Be honest. What happened?"
+                  className="w-full h-28 bg-background border border-border rounded-xl p-3 text-sm resize-none transition-apple focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  placeholder="Be honest with yourself. Understanding why helps you improve..."
                 />
-                <span className={cn(
-                  "text-[10px] mt-0.5 block",
-                  failReason.length < 80 ? "text-destructive" : "text-muted-foreground"
-                )}>
-                  {failReason.length}/80
-                </span>
-              </label>
+                <div className="flex items-center justify-between mt-1.5">
+                  <span className={cn(
+                    "text-[10px] font-medium",
+                    failReason.length < 80 ? "text-destructive" : "text-success"
+                  )}>
+                    {failReason.length}/80 characters
+                  </span>
+                  {failReason.length >= 80 && (
+                    <span className="text-[10px] text-success">Ready to submit</span>
+                  )}
+                </div>
+              </div>
               
               {error && (
-                <p className="text-destructive text-xs">{error}</p>
+                <p className="text-destructive text-xs bg-destructive/10 px-3 py-2 rounded-lg">{error}</p>
               )}
               
               <div className="flex gap-2">
@@ -199,16 +226,16 @@ export function TaskItem({ task, onComplete, onFail, onDelete }: TaskItemProps) 
                     setFailReason('')
                     setError('')
                   }}
-                  className="flex-1 py-2 bg-secondary text-xs font-bold uppercase tracking-wider hover:bg-secondary/80 transition-colors"
+                  className="flex-1 py-2.5 rounded-xl bg-secondary text-sm font-medium hover:bg-secondary/80 transition-apple-fast press-effect"
                 >
-                  CANCEL
+                  Cancel
                 </button>
                 <button
                   onClick={handleFail}
                   disabled={isSubmitting || failReason.length < 80}
-                  className="flex-1 py-2 bg-destructive text-white text-xs font-bold uppercase tracking-wider hover:bg-destructive/90 transition-colors disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-xl bg-destructive text-white text-sm font-medium hover:bg-destructive/90 transition-apple-fast press-effect disabled:opacity-50"
                 >
-                  {isSubmitting ? 'SUBMITTING...' : 'CONFIRM'}
+                  {isSubmitting ? 'Submitting...' : 'Confirm'}
                 </button>
               </div>
             </div>
@@ -216,10 +243,11 @@ export function TaskItem({ task, onComplete, onFail, onDelete }: TaskItemProps) 
         </div>
       )}
       
+      {/* Failure Reason Display */}
       {task.status === 'failed' && task.penalty_reason && (
-        <div className="border-t border-border p-3 bg-destructive/5">
-          <p className="text-[10px] uppercase tracking-wider text-destructive mb-0.5">Failure Reason:</p>
-          <p className="text-xs text-muted-foreground">{task.penalty_reason}</p>
+        <div className="border-t border-destructive/10 p-4 bg-destructive/5">
+          <p className="text-[10px] uppercase tracking-wider text-destructive font-semibold mb-1">Reason</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">{task.penalty_reason}</p>
         </div>
       )}
     </div>

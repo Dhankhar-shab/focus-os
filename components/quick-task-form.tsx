@@ -70,37 +70,37 @@ export function QuickTaskForm({ onClose }: QuickTaskFormProps) {
   }
   
   return (
-    <form onSubmit={handleSubmit} className="space-y-2 p-3 border border-border bg-secondary/10">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-[10px] text-muted-foreground uppercase tracking-wider">New Task</span>
+    <form onSubmit={handleSubmit} className="space-y-3 p-4 rounded-2xl border border-border bg-card/50">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-sm font-medium text-foreground">New Task</span>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="text-muted-foreground hover:text-foreground transition-colors"
+            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-apple-fast"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         )}
       </div>
       
       {error && (
-        <div className="p-1.5 bg-destructive/10 border border-destructive text-destructive text-[10px]">
+        <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs">
           {error}
         </div>
       )}
       
-      <div className="flex gap-1.5">
+      <div className="flex gap-2">
         <select
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
-          className="flex-1 bg-secondary/30 border border-border py-1.5 px-2 text-[10px] tracking-wider"
+          className="flex-1 bg-secondary/50 border border-border rounded-xl py-2.5 px-3 text-xs font-medium transition-apple focus:border-primary focus:ring-2 focus:ring-primary/20"
         >
-          <option value="Physics">PHYSICS</option>
-          <option value="Chemistry">CHEMISTRY</option>
-          <option value="Maths">MATHS</option>
-          <option value="Biology">BIOLOGY</option>
-          <option value="Other">OTHER</option>
+          <option value="Physics">Physics</option>
+          <option value="Chemistry">Chemistry</option>
+          <option value="Maths">Maths</option>
+          <option value="Biology">Biology</option>
+          <option value="Other">Other</option>
         </select>
         
         <input
@@ -108,7 +108,7 @@ export function QuickTaskForm({ onClose }: QuickTaskFormProps) {
           value={date}
           onChange={(e) => setDate(e.target.value)}
           min={new Date().toISOString().split('T')[0]}
-          className="bg-secondary/30 border border-border py-1.5 px-2 text-[10px]"
+          className="bg-secondary/50 border border-border rounded-xl py-2.5 px-3 text-xs transition-apple focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </div>
       
@@ -116,32 +116,32 @@ export function QuickTaskForm({ onClose }: QuickTaskFormProps) {
         type="text"
         value={chapter}
         onChange={(e) => setChapter(e.target.value)}
-        placeholder="Chapter / Topic"
-        className="w-full bg-secondary/30 border border-border py-1.5 px-2 text-xs placeholder:text-muted-foreground/50"
+        placeholder="Chapter or topic"
+        className="w-full bg-secondary/50 border border-border rounded-xl py-2.5 px-3 text-sm placeholder:text-muted-foreground/50 transition-apple focus:border-primary focus:ring-2 focus:ring-primary/20"
       />
       
       <textarea
         value={outcome}
         onChange={(e) => setOutcome(e.target.value)}
-        placeholder="Exact outcome (be specific)"
+        placeholder="What will you accomplish? Be specific..."
         rows={2}
-        className="w-full bg-secondary/30 border border-border py-1.5 px-2 text-xs placeholder:text-muted-foreground/50 resize-none"
+        className="w-full bg-secondary/50 border border-border rounded-xl py-2.5 px-3 text-sm placeholder:text-muted-foreground/50 resize-none transition-apple focus:border-primary focus:ring-2 focus:ring-primary/20"
       />
       
-      <div className="flex gap-1.5">
+      <div className="flex gap-2 items-center">
         <input
           type="time"
           value={timeStart}
           onChange={(e) => setTimeStart(e.target.value)}
-          className="flex-1 bg-secondary/30 border border-border py-1.5 px-2 text-[10px]"
+          className="flex-1 bg-secondary/50 border border-border rounded-xl py-2.5 px-3 text-xs transition-apple focus:border-primary focus:ring-2 focus:ring-primary/20"
           placeholder="Start"
         />
-        <span className="text-muted-foreground self-center text-[10px]">-</span>
+        <span className="text-muted-foreground text-sm">to</span>
         <input
           type="time"
           value={timeEnd}
           onChange={(e) => setTimeEnd(e.target.value)}
-          className="flex-1 bg-secondary/30 border border-border py-1.5 px-2 text-[10px]"
+          className="flex-1 bg-secondary/50 border border-border rounded-xl py-2.5 px-3 text-xs transition-apple focus:border-primary focus:ring-2 focus:ring-primary/20"
           placeholder="End"
         />
       </div>
@@ -149,9 +149,9 @@ export function QuickTaskForm({ onClose }: QuickTaskFormProps) {
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full py-2 bg-[#00ff88] text-background text-[10px] font-bold tracking-wider hover:opacity-90 disabled:opacity-50 transition-opacity"
+        className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-apple press-effect"
       >
-        {isSubmitting ? 'ADDING...' : 'ADD TASK'}
+        {isSubmitting ? 'Adding...' : 'Add Task'}
       </button>
     </form>
   )

@@ -32,7 +32,6 @@ interface MindmapModuleProps {
 const GRID_SIZE = 20
 const ALIGNMENT_THRESHOLD = 12
 
-// Snap value to grid
 const snapToGrid = (value: number): number => {
   return Math.round(value / GRID_SIZE) * GRID_SIZE
 }
@@ -45,7 +44,7 @@ export function MindmapModule({
   defaultPosition = { x: 0, y: 0 },
   defaultExpanded = true,
   defaultSize,
-  accentColor = '#00ff88',
+  accentColor = 'var(--primary)',
   className = '',
   minWidth = 200,
   minHeight = 100
@@ -57,6 +56,7 @@ export function MindmapModule({
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
   const [isDragging, setIsDragging] = useState(false)
   const [isResizing, setIsResizing] = useState(false)
+  const [isHovered, setIsHovered] = useState(false)
   const [alignmentGuides, setAlignmentGuides] = useState<{
     horizontal: number[]
     vertical: number[]
@@ -68,13 +68,11 @@ export function MindmapModule({
   const resizeStartRef = useRef<{ mouseX: number; mouseY: number; width: number; height: number } | null>(null)
   const [isLoaded, setIsLoaded] = useState(false)
 
-  // Register module for alignment detection
   useEffect(() => {
     registerModule(id, moduleRef.current)
     return () => unregisterModule(id)
   }, [id, registerModule, unregisterModule])
 
-  // Load saved state
   useEffect(() => {
     const savedPosition = localStorage.getItem(`mindmap-position-${id}`)
     const savedExpanded = localStorage.getItem(`mindmap-expanded-${id}`)
@@ -96,7 +94,6 @@ export function MindmapModule({
     setIsLoaded(true)
   }, [id])
   
-  // Save state (debounced)
   useEffect(() => {
     if (!isLoaded || isDragging || isResizing) return
     const timeout = setTimeout(() => {
@@ -109,7 +106,6 @@ export function MindmapModule({
     return () => clearTimeout(timeout)
   }, [position, isExpanded, size, id, isLoaded, isDragging, isResizing])
 
-  // Find alignments with other modules
   const findAlignments = useCallback((x: number, y: number, width: number, height: number) => {
     const modules = getAllModulePositions()
     const horizontal: number[] = []
@@ -118,7 +114,6 @@ export function MindmapModule({
     modules.forEach(mod => {
       if (mod.id === id) return
       
-      // Horizontal alignments
       const hAligns = [
         { diff: Math.abs(y - mod.y), val: mod.y },
         { diff: Math.abs(y - (mod.y + mod.height)), val: mod.y + mod.height },
@@ -131,7 +126,6 @@ export function MindmapModule({
         if (a.diff < ALIGNMENT_THRESHOLD) horizontal.push(a.val)
       })
       
-      // Vertical alignments
       const vAligns = [
         { diff: Math.abs(x - mod.x), val: mod.x },
         { diff: Math.abs(x - (mod.x + mod.width)), val: mod.x + mod.width },
@@ -148,7 +142,6 @@ export function MindmapModule({
     return { horizontal: [...new Set(horizontal)], vertical: [...new Set(vertical)] }
   }, [id, getAllModulePositions])
 
-  // Apply alignment snapping
   const applyAlignment = useCallback((x: number, y: number, width: number, height: number) => {
     const modules = getAllModulePositions()
     let snappedX = x
@@ -157,7 +150,6 @@ export function MindmapModule({
     modules.forEach(mod => {
       if (mod.id === id) return
       
-      // Y snapping
       const ySnaps = [
         { source: y, target: mod.y, offset: 0 },
         { source: y, target: mod.y + mod.height, offset: 0 },
@@ -172,7 +164,6 @@ export function MindmapModule({
         }
       })
       
-      // X snapping
       const xSnaps = [
         { source: x, target: mod.x, offset: 0 },
         { source: x, target: mod.x + mod.width, offset: 0 },
@@ -191,7 +182,6 @@ export function MindmapModule({
     return { x: snappedX, y: snappedY }
   }, [id, getAllModulePositions])
 
-  // Dragging handlers
   const handleDragStart = useCallback((e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -208,7 +198,6 @@ export function MindmapModule({
     setIsDragging(true)
   }, [position])
 
-  // Resize handlers
   const handleResizeStart = useCallback((e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -226,7 +215,6 @@ export function MindmapModule({
     setIsResizing(true)
   }, [zoom, size])
 
-  // Handle drag/resize movement
   useEffect(() => {
     if (!isDragging && !isResizing) return
 
@@ -243,12 +231,10 @@ export function MindmapModule({
         const width = rect ? rect.width / zoom : 280
         const height = rect ? rect.height / zoom : 200
         
-        // Apply alignment
         const aligned = applyAlignment(newX, newY, width, height)
         newX = aligned.x
         newY = aligned.y
         
-        // Show guides
         const guides = findAlignments(newX, newY, width, height)
         setAlignmentGuides(guides)
         
@@ -275,7 +261,6 @@ export function MindmapModule({
     
     const handleEnd = () => {
       if (isDragging) {
-        // Final grid snap
         setPosition(prev => ({
           x: snapToGrid(prev.x),
           y: snapToGrid(prev.y)
@@ -316,7 +301,6 @@ export function MindmapModule({
     localStorage.removeItem(`mindmap-size-${id}`)
   }, [defaultPosition, defaultExpanded, defaultSize, id])
 
-  // Disable zoom when hovering over scrollable content
   const handleContentMouseEnter = useCallback(() => {
     if (contentRef.current) {
       const el = contentRef.current
@@ -342,7 +326,7 @@ export function MindmapModule({
             width: 10000,
             top: y,
             height: 1,
-            background: `linear-gradient(90deg, transparent, ${accentColor}, transparent)`
+            background: `linear-gradient(90deg, transparent, var(--primary), transparent)`
           }}
         />
       ))}
@@ -355,7 +339,7 @@ export function MindmapModule({
             height: 10000,
             left: x,
             width: 1,
-            background: `linear-gradient(180deg, transparent, ${accentColor}, transparent)`
+            background: `linear-gradient(180deg, transparent, var(--primary), transparent)`
           }}
         />
       ))}
@@ -364,9 +348,11 @@ export function MindmapModule({
         ref={moduleRef}
         data-module-id={id}
         className={cn(
-          "absolute bg-background/98 border backdrop-blur-md select-none rounded-sm",
+          "absolute glass select-none rounded-3xl border border-border/50 overflow-hidden",
           isDragging ? 'z-[60]' : 'z-10',
           isResizing ? 'z-[60]' : '',
+          isDragging || isResizing ? 'module-shadow-hover' : 'module-shadow',
+          !isDragging && !isResizing && 'hover-lift',
           className
         )}
         style={{
@@ -374,60 +360,63 @@ export function MindmapModule({
           top: position.y,
           width: size?.width,
           minWidth: minWidth,
-          borderColor: isDragging || isResizing ? accentColor : `${accentColor}50`,
-          boxShadow: isDragging || isResizing 
-            ? `0 8px 32px ${accentColor}20, 0 0 0 1px ${accentColor}` 
-            : `0 2px 12px rgba(0,0,0,0.3)`,
-          transform: isDragging ? 'scale(1.01)' : 'scale(1)',
-          transition: isDragging || isResizing ? 'none' : 'box-shadow 0.2s ease, transform 0.15s ease, border-color 0.2s ease'
+          transform: isDragging ? 'scale(1.02)' : 'scale(1)',
+          transition: isDragging || isResizing ? 'none' : 'transform 0.35s cubic-bezier(0.25, 0.1, 0.25, 1), box-shadow 0.35s cubic-bezier(0.25, 0.1, 0.25, 1)'
         }}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
       >
         {/* Header */}
         <div 
-          className="flex items-center gap-2 px-3 py-2 border-b cursor-grab active:cursor-grabbing"
-          style={{ 
-            borderColor: `${accentColor}20`, 
-            backgroundColor: `${accentColor}05` 
-          }}
+          className="flex items-center gap-3 px-4 py-3 cursor-grab active:cursor-grabbing border-b border-border/30"
+          style={{ backgroundColor: 'rgba(128, 128, 128, 0.03)' }}
           onMouseDown={handleDragStart}
           onTouchStart={handleDragStart}
         >
-          <GripVertical className="w-3 h-3 text-muted-foreground/40 flex-shrink-0" />
+          <div 
+            className={cn(
+              "transition-opacity duration-200",
+              isHovered || isDragging ? "opacity-100" : "opacity-0"
+            )}
+          >
+            <GripVertical className="w-4 h-4 text-muted-foreground/50" />
+          </div>
           
           <button
             onClick={toggleExpanded}
-            className="flex items-center gap-2 flex-1 text-left hover:opacity-80 transition-opacity"
+            className="flex items-center gap-2.5 flex-1 text-left hover:opacity-80 transition-apple-fast"
           >
             <span 
-              className="transition-transform duration-200"
+              className="w-7 h-7 rounded-xl flex items-center justify-center transition-apple"
               style={{ 
-                color: accentColor,
-                transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)'
+                backgroundColor: `color-mix(in srgb, ${accentColor} 15%, transparent)`,
+                color: accentColor
               }}
             >
-              <ChevronDown className="w-3 h-3" />
+              {icon}
             </span>
             
-            {icon && (
-              <span style={{ color: accentColor }} className="flex-shrink-0">
-                {icon}
-              </span>
-            )}
-            
-            <span 
-              className="text-[10px] tracking-[0.15em] uppercase font-medium truncate"
-              style={{ color: accentColor }}
-            >
+            <span className="text-sm font-semibold text-foreground tracking-tight">
               {title}
             </span>
+            
+            <ChevronDown 
+              className={cn(
+                "w-4 h-4 text-muted-foreground transition-transform duration-300 ease-out ml-auto",
+                !isExpanded && "-rotate-90"
+              )}
+            />
           </button>
           
           <button
             onClick={handleReset}
-            className="p-1 text-muted-foreground/30 hover:text-foreground transition-colors flex-shrink-0"
+            className={cn(
+              "p-1.5 rounded-lg text-muted-foreground/50 hover:text-foreground hover:bg-secondary transition-apple-fast",
+              isHovered || isDragging ? "opacity-100" : "opacity-0"
+            )}
             title="Reset position & size"
           >
-            <RotateCcw className="w-3 h-3" />
+            <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
         
@@ -435,15 +424,15 @@ export function MindmapModule({
         <div
           className="overflow-hidden"
           style={{
-            maxHeight: isExpanded ? (size?.height ? `${size.height - 40}px` : '500px') : '0px',
+            maxHeight: isExpanded ? (size?.height ? `${size.height - 56}px` : '500px') : '0px',
             opacity: isExpanded ? 1 : 0,
-            transition: 'max-height 0.25s ease-out, opacity 0.2s ease'
+            transition: 'max-height 0.35s cubic-bezier(0.25, 0.1, 0.25, 1), opacity 0.25s ease'
           }}
         >
           <div 
             ref={contentRef}
-            className="p-3 overflow-auto"
-            style={{ maxHeight: size?.height ? `${size.height - 40}px` : '460px' }}
+            className="p-4 overflow-auto"
+            style={{ maxHeight: size?.height ? `${size.height - 56}px` : '444px' }}
             onMouseEnter={handleContentMouseEnter}
             onMouseLeave={handleContentMouseLeave}
           >
@@ -454,14 +443,14 @@ export function MindmapModule({
         {/* Resize Handle */}
         {isExpanded && (
           <div
-            className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize group"
+            className={cn(
+              "absolute bottom-0 right-0 w-6 h-6 cursor-se-resize transition-opacity duration-200",
+              isHovered || isResizing ? "opacity-100" : "opacity-0"
+            )}
             onMouseDown={handleResizeStart}
             onTouchStart={handleResizeStart}
           >
-            <div 
-              className="absolute bottom-1 right-1 w-2 h-2 border-r border-b transition-colors"
-              style={{ borderColor: `${accentColor}40` }}
-            />
+            <div className="absolute bottom-2 right-2 w-3 h-3 border-r-2 border-b-2 border-muted-foreground/30 rounded-br-sm" />
           </div>
         )}
       </div>

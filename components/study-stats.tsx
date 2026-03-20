@@ -63,51 +63,60 @@ export function StudyStats({ sessions = 0, totalMinutes = 0 }: StudyStatsProps) 
   const goalProgress = Math.min(100, Math.round((totalMinutes / 360) * 100))
   
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* Quote */}
-      <div className="p-2 border border-border bg-secondary/10 text-center">
-        <p className="text-[10px] text-muted-foreground italic leading-relaxed">
+      <div className="p-4 rounded-2xl bg-muted/30 text-center">
+        <p className="text-xs text-muted-foreground italic leading-relaxed">
           &ldquo;{quote}&rdquo;
         </p>
       </div>
       
       {/* Stats Grid */}
-      <div className="grid grid-cols-3 gap-1.5">
-        <div className="p-2 border border-border text-center">
-          <Flame className="w-4 h-4 mx-auto mb-1 text-[#ff6b6b]" />
-          <div className="text-lg font-bold text-[#ff6b6b]">{streakDays}</div>
-          <div className="text-[8px] text-muted-foreground tracking-wider uppercase">
-            Streak
+      <div className="grid grid-cols-3 gap-3">
+        <div className="p-3 rounded-2xl bg-[#ff6b6b]/10 text-center animate-fade-in" style={{ animationDelay: '0.1s' }}>
+          <div className="w-8 h-8 rounded-xl bg-[#ff6b6b]/20 flex items-center justify-center mx-auto mb-2">
+            <Flame className="w-4 h-4 text-[#ff6b6b]" />
+          </div>
+          <div className="text-xl font-bold text-foreground">{streakDays}</div>
+          <div className="text-[10px] text-muted-foreground font-medium">
+            Day Streak
           </div>
         </div>
         
-        <div className="p-2 border border-border text-center">
-          <Zap className="w-4 h-4 mx-auto mb-1 text-[#00ff88]" />
-          <div className="text-lg font-bold text-foreground">{sessions}</div>
-          <div className="text-[8px] text-muted-foreground tracking-wider uppercase">
+        <div className="p-3 rounded-2xl bg-success/10 text-center animate-fade-in" style={{ animationDelay: '0.2s' }}>
+          <div className="w-8 h-8 rounded-xl bg-success/20 flex items-center justify-center mx-auto mb-2">
+            <Zap className="w-4 h-4 text-success" />
+          </div>
+          <div className="text-xl font-bold text-foreground">{sessions}</div>
+          <div className="text-[10px] text-muted-foreground font-medium">
             Sessions
           </div>
         </div>
         
-        <div className="p-2 border border-border text-center">
-          <Clock className="w-4 h-4 mx-auto mb-1 text-[#ffaa00]" />
-          <div className="text-lg font-bold text-[#ffaa00]">{formatMinutes(totalMinutes)}</div>
-          <div className="text-[8px] text-muted-foreground tracking-wider uppercase">
-            Focus
+        <div className="p-3 rounded-2xl bg-warning/10 text-center animate-fade-in" style={{ animationDelay: '0.3s' }}>
+          <div className="w-8 h-8 rounded-xl bg-warning/20 flex items-center justify-center mx-auto mb-2">
+            <Clock className="w-4 h-4 text-warning" />
+          </div>
+          <div className="text-xl font-bold text-foreground">{formatMinutes(totalMinutes)}</div>
+          <div className="text-[10px] text-muted-foreground font-medium">
+            Focus Time
           </div>
         </div>
       </div>
       
       {/* Progress toward goal */}
-      <div className="space-y-1">
-        <div className="flex justify-between text-[9px] text-muted-foreground">
-          <span>Daily Goal: 6h</span>
-          <span>{goalProgress}%</span>
+      <div className="space-y-2">
+        <div className="flex justify-between text-xs">
+          <span className="text-muted-foreground">Daily Goal: 6 hours</span>
+          <span className="font-medium text-foreground">{goalProgress}%</span>
         </div>
-        <div className="h-1.5 bg-secondary overflow-hidden">
+        <div className="h-2 bg-secondary rounded-full overflow-hidden">
           <div 
-            className="h-full bg-[#00ff88] transition-all duration-500"
-            style={{ width: `${goalProgress}%` }}
+            className="h-full bg-primary rounded-full transition-all duration-700 ease-out"
+            style={{ 
+              width: `${goalProgress}%`,
+              boxShadow: goalProgress > 0 ? '0 0 12px var(--primary)' : 'none'
+            }}
           />
         </div>
       </div>

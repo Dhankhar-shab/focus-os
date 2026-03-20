@@ -16,20 +16,20 @@ export function TimeDisplay() {
   
   if (!time) {
     return (
-      <div className="text-center">
-        <div className="h-4 w-48 bg-secondary/50 animate-pulse mx-auto mb-2" />
-        <div className="h-12 w-40 bg-secondary/50 animate-pulse mx-auto" />
+      <div className="text-center animate-pulse">
+        <div className="h-4 w-48 bg-secondary rounded-lg mx-auto mb-3" />
+        <div className="h-14 w-48 bg-secondary rounded-2xl mx-auto" />
       </div>
     )
   }
   
   const formatDate = (date: Date) => {
     return date.toLocaleDateString('en-US', {
-      weekday: 'short',
+      weekday: 'long',
       year: 'numeric',
-      month: 'short',
+      month: 'long',
       day: 'numeric'
-    }).toUpperCase()
+    })
   }
   
   const formatTime = (date: Date) => {
@@ -39,14 +39,24 @@ export function TimeDisplay() {
       hour12: true
     })
   }
+
+  const getGreeting = () => {
+    const hour = time.getHours()
+    if (hour < 12) return 'Good morning'
+    if (hour < 17) return 'Good afternoon'
+    return 'Good evening'
+  }
   
   return (
     <div className="text-center">
-      <p className="text-muted-foreground text-xs tracking-[0.15em] mb-1">
-        {formatDate(time)}
+      <p className="text-muted-foreground text-xs font-medium mb-2">
+        {getGreeting()}
       </p>
-      <p className="text-5xl font-mono font-bold tracking-wider tabular-nums">
+      <p className="text-5xl font-bold tracking-tight mb-2 tabular-nums transition-apple">
         {formatTime(time)}
+      </p>
+      <p className="text-sm text-muted-foreground">
+        {formatDate(time)}
       </p>
     </div>
   )

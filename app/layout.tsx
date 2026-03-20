@@ -1,6 +1,12 @@
 import type { Metadata, Viewport } from 'next'
-import { JetBrains_Mono } from 'next/font/google'
+import { Rubik, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
+
+const rubik = Rubik({ 
+  subsets: ['latin'],
+  variable: '--font-sans',
+  weight: ['300', '400', '500', '600', '700']
+})
 
 const jetbrainsMono = JetBrains_Mono({ 
   subsets: ['latin'],
@@ -8,8 +14,8 @@ const jetbrainsMono = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'FOCUS OS | Discipline System',
-  description: 'Local productivity enforcement system for competitive exam preparation. No shortcuts. No excuses. Only results.',
+  title: 'FOCUS OS | Infinite Workspace',
+  description: 'Interactive pegboard workspace with infinite canvas for productivity. Organize your tasks, track progress, and stay focused with a mindmap-style interface.',
 }
 
 export const viewport: Viewport = {
@@ -23,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${jetbrainsMono.variable} font-mono antialiased`} suppressHydrationWarning>
+      <body className={`${rubik.variable} ${jetbrainsMono.variable} font-sans antialiased`} suppressHydrationWarning>
         {children}
       </body>
     </html>

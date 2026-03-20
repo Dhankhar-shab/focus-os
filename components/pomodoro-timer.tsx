@@ -1,27 +1,56 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { Play, Pause, RotateCcw, Settings } from 'lucide-react'
 
 interface PomodoroTimerProps {
-  onSessionComplete?: (minutes: number, subject: string) => void
+  onSessionComplete?: (minutes: number, subject?: string) => void
 }
 
 type TimerMode = 'work' | 'break' | 'longBreak'
 
-const MODES: Record<TimerMode, { duration: number; label: string; color: string }> = {
-  work: { duration: 25 * 60, label: 'FOCUS', color: '#ff4444' },
-  break: { duration: 5 * 60, label: 'SHORT BREAK', color: '#00ff88' },
-  longBreak: { duration: 15 * 60, label: 'LONG BREAK', color: '#00aaff' }
+interface TimerSettings {
+  work: number
+  break: number
+  longBreak: number
+}
+
+const DEFAULT_SETTINGS: TimerSettings = {
+  work: 25,
+  break: 5,
+  longBreak: 15
+}
+
+const MODE_CONFIG: Record<TimerMode, { label: string; color: string; key: keyof TimerSettings }> = {
+  work: { label: 'FOCUS', color: '#ff6b6b', key: 'work' },
+  break: { label: 'BREAK', color: '#00ff88', key: 'break' },
+  longBreak: { label: 'LONG', color: '#60a5fa', key: 'longBreak' }
 }
 
 export function PomodoroTimer({ onSessionComplete }: PomodoroTimerProps) {
   const [mode, setMode] = useState<TimerMode>('work')
-  const [timeLeft, setTimeLeft] = useState(MODES.work.duration)
+  const [settings, setSettings] = useState<TimerSettings>(DEFAULT_SETTINGS)
+  const [timeLeft, setTimeLeft] = useState(DEFAULT_SETTINGS.work * 60)
   const [isRunning, setIsRunning] = useState(false)
   const [sessions, setSessions] = useState(0)
-  const [subject, setSubject] = useState('General')
+  const [showSettings, setShowSettings] = useState(false)
+  const [tempSettings, setTempSettings] = useState<TimerSettings>(DEFAULT_SETTINGS)
   
-  const currentMode = MODES[mode]
+  const currentConfig = MODE_CONFIG[mode]
+  const currentDuration = settings[currentConfig.key] * 60
+  
+  // Load saved settings
+  useEffect(() => {
+    const saved = localStorage.getItem('pomodoro-settings')
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved)
+        setSettings(parsed)
+        setTempSettings(parsed)
+        setTimeLeft(parsed.work * 60)
+      } catch { /* use defaults */ }
+    }
+  }, [])
   
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60)
@@ -35,31 +64,28 @@ export function PomodoroTimer({ onSessionComplete }: PomodoroTimerProps) {
     if (mode === 'work') {
       const newSessions = sessions + 1
       setSessions(newSessions)
-      onSessionComplete?.(25, subject)
+      onSessionComplete?.(settings.work)
       
-      // Every 4 sessions, take a long break
       if (newSessions % 4 === 0) {
         setMode('longBreak')
-        setTimeLeft(MODES.longBreak.duration)
+        setTimeLeft(settings.longBreak * 60)
       } else {
         setMode('break')
-        setTimeLeft(MODES.break.duration)
+        setTimeLeft(settings.break * 60)
       }
     } else {
       setMode('work')
-      setTimeLeft(MODES.work.duration)
+      setTimeLeft(settings.work * 60)
     }
     
-    // Play notification sound
     if (typeof window !== 'undefined' && 'Notification' in window) {
       if (Notification.permission === 'granted') {
-        new Notification('Pomodoro Timer', {
-          body: mode === 'work' ? 'Time for a break!' : 'Back to work!',
-          icon: '/favicon.ico'
+        new Notification('Pomodoro', {
+          body: mode === 'work' ? 'Break time!' : 'Back to work!',
         })
       }
     }
-  }, [mode, sessions, subject, onSessionComplete])
+  }, [mode, sessions, onSessionComplete, settings])
   
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null
@@ -68,7 +94,7 @@ export function PomodoroTimer({ onSessionComplete }: PomodoroTimerProps) {
       interval = setInterval(() => {
         setTimeLeft(prev => prev - 1)
       }, 1000)
-    } else if (timeLeft === 0) {
+    } else if (timeLeft === 0 && isRunning) {
       handleComplete()
     }
     
@@ -77,103 +103,180 @@ export function PomodoroTimer({ onSessionComplete }: PomodoroTimerProps) {
     }
   }, [isRunning, timeLeft, handleComplete])
   
-  const toggleTimer = () => {
-    setIsRunning(!isRunning)
-  }
+  const toggleTimer = () => setIsRunning(!isRunning)
   
   const resetTimer = () => {
     setIsRunning(false)
-    setTimeLeft(currentMode.duration)
+    setTimeLeft(settings[currentConfig.key] * 60)
   }
   
   const switchMode = (newMode: TimerMode) => {
     setIsRunning(false)
     setMode(newMode)
-    setTimeLeft(MODES[newMode].duration)
+    setTimeLeft(settings[MODE_CONFIG[newMode].key] * 60)
   }
   
-  const progress = ((currentMode.duration - timeLeft) / currentMode.duration) * 100
+  const handleSaveSettings = () => {
+    setSettings(tempSettings)
+    localStorage.setItem('pomodoro-settings', JSON.stringify(tempSettings))
+    setTimeLeft(tempSettings[currentConfig.key] * 60)
+    setShowSettings(false)
+    setIsRunning(false)
+  }
+  
+  const handleCancelSettings = () => {
+    setTempSettings(settings)
+    setShowSettings(false)
+  }
+  
+  const progress = ((currentDuration - timeLeft) / currentDuration) * 100
+  
+  if (showSettings) {
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[10px] tracking-wider text-muted-foreground uppercase">Timer Settings</span>
+        </div>
+        
+        {/* Settings Inputs */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Focus (min)</label>
+            <input
+              type="number"
+              min={1}
+              max={120}
+              value={tempSettings.work}
+              onChange={(e) => setTempSettings(prev => ({ ...prev, work: Math.max(1, parseInt(e.target.value) || 1) }))}
+              className="w-16 px-2 py-1 bg-secondary/50 border border-border text-center text-sm focus:outline-none focus:border-[#ff6b6b]"
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Break (min)</label>
+            <input
+              type="number"
+              min={1}
+              max={60}
+              value={tempSettings.break}
+              onChange={(e) => setTempSettings(prev => ({ ...prev, break: Math.max(1, parseInt(e.target.value) || 1) }))}
+              className="w-16 px-2 py-1 bg-secondary/50 border border-border text-center text-sm focus:outline-none focus:border-[#00ff88]"
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Long Break (min)</label>
+            <input
+              type="number"
+              min={1}
+              max={60}
+              value={tempSettings.longBreak}
+              onChange={(e) => setTempSettings(prev => ({ ...prev, longBreak: Math.max(1, parseInt(e.target.value) || 1) }))}
+              className="w-16 px-2 py-1 bg-secondary/50 border border-border text-center text-sm focus:outline-none focus:border-[#60a5fa]"
+            />
+          </div>
+        </div>
+        
+        {/* Settings Actions */}
+        <div className="flex gap-1.5 pt-2">
+          <button
+            onClick={handleSaveSettings}
+            className="flex-1 py-2 bg-[#00ff88] text-background text-[10px] font-bold tracking-wider hover:opacity-90 transition-opacity"
+          >
+            SAVE
+          </button>
+          <button
+            onClick={handleCancelSettings}
+            className="flex-1 py-2 bg-secondary text-foreground text-[10px] font-bold tracking-wider hover:bg-secondary/80 transition-colors"
+          >
+            CANCEL
+          </button>
+        </div>
+      </div>
+    )
+  }
   
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Mode Selector */}
-      <div className="flex gap-1">
-        {(Object.keys(MODES) as TimerMode[]).map(m => (
+      <div className="flex gap-0.5">
+        {(Object.keys(MODE_CONFIG) as TimerMode[]).map(m => (
           <button
             key={m}
             onClick={() => switchMode(m)}
-            className={`flex-1 py-1 text-[10px] tracking-wider uppercase transition-colors ${
+            className={`flex-1 py-1 text-[9px] tracking-wider uppercase transition-colors ${
               mode === m 
-                ? 'bg-foreground text-background' 
-                : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'
+                ? 'text-background' 
+                : 'bg-secondary/30 text-muted-foreground hover:bg-secondary/50'
             }`}
+            style={mode === m ? { backgroundColor: MODE_CONFIG[m].color } : undefined}
           >
-            {MODES[m].label}
+            {MODE_CONFIG[m].label}
           </button>
         ))}
       </div>
       
       {/* Timer Display */}
-      <div className="text-center py-4">
+      <div className="text-center py-2">
         <div 
-          className="text-4xl font-bold tracking-wider mb-2"
-          style={{ color: currentMode.color }}
+          className="text-3xl font-bold tracking-wider mb-1"
+          style={{ color: currentConfig.color }}
         >
           {formatTime(timeLeft)}
         </div>
-        <div className="text-xs text-muted-foreground tracking-wider">
-          {currentMode.label}
+        <div className="text-[9px] text-muted-foreground tracking-wider uppercase">
+          {currentConfig.label} ({settings[currentConfig.key]} MIN)
         </div>
       </div>
       
       {/* Progress Bar */}
-      <div className="h-1 bg-secondary overflow-hidden">
+      <div className="h-0.5 bg-secondary overflow-hidden">
         <div 
           className="h-full transition-all duration-1000"
-          style={{ 
-            width: `${progress}%`,
-            backgroundColor: currentMode.color 
-          }}
+          style={{ width: `${progress}%`, backgroundColor: currentConfig.color }}
         />
       </div>
       
-      {/* Subject Selector */}
-      <select
-        value={subject}
-        onChange={(e) => setSubject(e.target.value)}
-        disabled={isRunning}
-        className="w-full bg-secondary/30 border border-border py-2 px-3 text-xs tracking-wider appearance-none cursor-pointer disabled:opacity-50"
-      >
-        <option value="Physics">PHYSICS</option>
-        <option value="Chemistry">CHEMISTRY</option>
-        <option value="Maths">MATHS</option>
-        <option value="Biology">BIOLOGY</option>
-        <option value="General">GENERAL</option>
-      </select>
-      
       {/* Controls */}
-      <div className="flex gap-2">
+      <div className="flex gap-1.5">
         <button
           onClick={toggleTimer}
-          className={`flex-1 py-3 text-sm font-bold tracking-wider transition-colors ${
+          className={`flex-1 py-2 text-xs font-bold tracking-wider transition-colors flex items-center justify-center gap-1.5 ${
             isRunning 
               ? 'bg-secondary text-foreground hover:bg-secondary/80' 
-              : 'bg-foreground text-background hover:opacity-90'
+              : 'text-background hover:opacity-90'
           }`}
+          style={!isRunning ? { backgroundColor: currentConfig.color } : undefined}
         >
-          {isRunning ? 'PAUSE' : 'START'}
+          {isRunning ? (
+            <>
+              <Pause className="w-3 h-3" />
+              PAUSE
+            </>
+          ) : (
+            <>
+              <Play className="w-3 h-3" />
+              START
+            </>
+          )}
         </button>
         <button
           onClick={resetTimer}
-          className="px-4 py-3 bg-secondary/50 text-muted-foreground hover:bg-secondary transition-colors"
+          className="px-3 py-2 bg-secondary/50 text-muted-foreground hover:bg-secondary transition-colors"
+          title="Reset"
         >
-          RESET
+          <RotateCcw className="w-3 h-3" />
+        </button>
+        <button
+          onClick={() => setShowSettings(true)}
+          className="px-3 py-2 bg-secondary/50 text-muted-foreground hover:bg-secondary transition-colors"
+          title="Settings"
+        >
+          <Settings className="w-3 h-3" />
         </button>
       </div>
       
       {/* Session Count */}
-      <div className="text-center text-xs text-muted-foreground">
-        Sessions today: <span className="text-foreground font-bold">{sessions}</span>
+      <div className="text-center text-[10px] text-muted-foreground">
+        <span className="text-foreground font-bold">{sessions}</span> sessions today
       </div>
     </div>
   )

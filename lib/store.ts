@@ -155,6 +155,16 @@ export function markTaskFailed(id: string, reason: string): Task | null {
   return task
 }
 
+// Delete task
+export function deleteTask(id: string): boolean {
+  const index = store.tasks.findIndex(t => t.id === id)
+  if (index === -1) {
+    return false
+  }
+  store.tasks.splice(index, 1)
+  return true
+}
+
 export function calculateProgress(date: string): { total: number; completed: number; percent: number } {
   const tasks = getTasksForDate(date)
   const total = tasks.length
@@ -178,6 +188,16 @@ export function createVideo(video: Omit<Video, 'id' | 'added_date'>): Video {
   
   store.videos.push(newVideo)
   return newVideo
+}
+
+// Delete video
+export function deleteVideo(id: string): boolean {
+  const index = store.videos.findIndex(v => v.id === id)
+  if (index === -1) {
+    return false
+  }
+  store.videos.splice(index, 1)
+  return true
 }
 
 // Study session operations

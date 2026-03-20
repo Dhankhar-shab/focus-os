@@ -1,81 +1,115 @@
-import Database from 'better-sqlite3'
-import path from 'path'
-
-// Create database in the project root
-const dbPath = path.join(process.cwd(), 'data', 'focus.db')
-
-// Ensure the data directory exists
 import fs from 'fs'
+import path from 'path'
+import { Task, Video, StudySession } from './types'
+
+// Database file path
+const dbPath = path.join(process.cwd(), 'data', 'db.json')
 const dataDir = path.dirname(dbPath)
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true })
+
+// Database structure
+export interface DatabaseData {
+  tasks: Task[]
+  videos: Video[]
+  studySessions: StudySession[]
+  dayLogs: {
+    id: string
+    date: string
+    total_tasks: number
+    completed_tasks: number
+    progress_percent: number
+    locked: boolean
+  }[]
 }
 
-// Create database connection
-const db = new Database(dbPath)
+// Default data
+const defaultData: DatabaseData = {
+  tasks: [],
+  videos: [],
+  studySessions: [],
+  dayLogs: []
+}
 
-// Enable WAL mode for better performance
-db.pragma('journal_mode = WAL')
+// In-memory cache
+let cachedData: DatabaseData | null = null
 
-// Initialize tables
-db.exec(`
-  CREATE TABLE IF NOT EXISTS tasks (
-    id TEXT PRIMARY KEY,
-    date TEXT NOT NULL,
-    subject TEXT NOT NULL,
-    chapter TEXT NOT NULL,
-    exact_outcome TEXT NOT NULL,
-    time_block_start TEXT,
-    time_block_end TEXT,
-    status TEXT NOT NULL DEFAULT 'pending',
-    penalty_reason TEXT,
-    is_penalty_task INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL
-  );
+// Ensure data directory exists
+function ensureDataDir(): void {
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true })
+  }
+}
 
-  CREATE TABLE IF NOT EXISTS videos (
-    id TEXT PRIMARY KEY,
-    title TEXT NOT NULL,
-    youtube_url TEXT NOT NULL,
-    subject TEXT NOT NULL,
-    added_date TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS day_logs (
-    id TEXT PRIMARY KEY,
-    date TEXT NOT NULL UNIQUE,
-    total_tasks INTEGER NOT NULL,
-    completed_tasks INTEGER NOT NULL,
-    progress_percent INTEGER NOT NULL,
-    locked INTEGER NOT NULL DEFAULT 0
-  );
-
-  CREATE TABLE IF NOT EXISTS study_sessions (
-    id TEXT PRIMARY KEY,
-    date TEXT NOT NULL,
-    subject TEXT NOT NULL,
-    duration_minutes INTEGER NOT NULL DEFAULT 0,
-    started_at TEXT NOT NULL,
-    ended_at TEXT
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_tasks_date ON tasks(date);
-  CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
-  CREATE INDEX IF NOT EXISTS idx_study_sessions_date ON study_sessions(date);
-`)
-
-// Seed initial videos if table is empty
-const videoCount = db.prepare('SELECT COUNT(*) as count FROM videos').get() as { count: number }
-if (videoCount.count === 0) {
-  const insertVideo = db.prepare(`
-    INSERT INTO videos (id, title, youtube_url, subject, added_date)
-    VALUES (?, ?, ?, ?, ?)
-  `)
+// Load data from file
+export function loadData(): DatabaseData {
+  if (cachedData) return cachedData
   
-  const today = new Date().toISOString().split('T')[0]
-  insertVideo.run(crypto.randomUUID(), 'Organic Chemistry - Aldehydes & Ketones', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'Chemistry', today)
-  insertVideo.run(crypto.randomUUID(), 'Physics - Rotational Motion Complete', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'Physics', today)
-  insertVideo.run(crypto.randomUUID(), 'Calculus - Integration Techniques', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'Maths', today)
+  ensureDataDir()
+  
+  try {
+    if (fs.existsSync(dbPath)) {
+      const fileContent = fs.readFileSync(dbPath, 'utf-8')
+      cachedData = JSON.parse(fileContent) as DatabaseData
+      
+      // Ensure all arrays exist (for backwards compatibility)
+      cachedData.tasks = cachedData.tasks || []
+      cachedData.videos = cachedData.videos || []
+      cachedData.studySessions = cachedData.studySessions || []
+      cachedData.dayLogs = cachedData.dayLogs || []
+      
+      return cachedData
+    }
+  } catch (error) {
+    console.error('Error loading database:', error)
+  }
+  
+  // Initialize with default data including sample videos
+  cachedData = {
+    ...defaultData,
+    videos: [
+      {
+        id: crypto.randomUUID(),
+        title: 'Organic Chemistry - Aldehydes & Ketones',
+        youtube_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        subject: 'Chemistry',
+        added_date: new Date().toISOString().split('T')[0]
+      },
+      {
+        id: crypto.randomUUID(),
+        title: 'Physics - Rotational Motion Complete',
+        youtube_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        subject: 'Physics',
+        added_date: new Date().toISOString().split('T')[0]
+      },
+      {
+        id: crypto.randomUUID(),
+        title: 'Calculus - Integration Techniques',
+        youtube_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        subject: 'Maths',
+        added_date: new Date().toISOString().split('T')[0]
+      }
+    ]
+  }
+  
+  saveData(cachedData)
+  return cachedData
 }
 
-export default db
+// Save data to file
+export function saveData(data: DatabaseData): void {
+  ensureDataDir()
+  
+  try {
+    fs.writeFileSync(dbPath, JSON.stringify(data, null, 2), 'utf-8')
+    cachedData = data
+  } catch (error) {
+    console.error('Error saving database:', error)
+  }
+}
+
+// Update and save
+export function updateData(updater: (data: DatabaseData) => void): DatabaseData {
+  const data = loadData()
+  updater(data)
+  saveData(data)
+  return data
+}

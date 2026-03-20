@@ -1,5 +1,5 @@
-import { Task, Video, DayLog, StudySession, StudyStats } from './types'
-import db from './db'
+import { Task, Video, StudySession, StudyStats } from './types'
+import { loadData, updateData } from './db'
 
 // Helper to get today's date string
 export function getTodayDate(): string {
@@ -26,51 +26,12 @@ export function isPlanningWindowOpen(): boolean {
   return hours >= 21 && hours < 23
 }
 
-// Convert database row to Task object
-function rowToTask(row: Record<string, unknown>): Task {
-  return {
-    id: row.id as string,
-    date: row.date as string,
-    subject: row.subject as string,
-    chapter: row.chapter as string,
-    exact_outcome: row.exact_outcome as string,
-    time_block_start: row.time_block_start as string,
-    time_block_end: row.time_block_end as string,
-    status: row.status as 'pending' | 'complete' | 'failed',
-    penalty_reason: row.penalty_reason as string | undefined,
-    is_penalty_task: Boolean(row.is_penalty_task),
-    created_at: row.created_at as string
-  }
-}
-
-// Convert database row to Video object
-function rowToVideo(row: Record<string, unknown>): Video {
-  return {
-    id: row.id as string,
-    title: row.title as string,
-    youtube_url: row.youtube_url as string,
-    subject: row.subject as string,
-    added_date: row.added_date as string
-  }
-}
-
-// Convert database row to StudySession object
-function rowToStudySession(row: Record<string, unknown>): StudySession {
-  return {
-    id: row.id as string,
-    date: row.date as string,
-    subject: row.subject as string,
-    duration_minutes: row.duration_minutes as number,
-    started_at: row.started_at as string,
-    ended_at: row.ended_at as string
-  }
-}
-
 // Task operations
 export function getTasksForDate(date: string): Task[] {
-  const stmt = db.prepare('SELECT * FROM tasks WHERE date = ? ORDER BY time_block_start')
-  const rows = stmt.all(date) as Record<string, unknown>[]
-  return rows.map(rowToTask)
+  const data = loadData()
+  return data.tasks
+    .filter(t => t.date === date)
+    .sort((a, b) => (a.time_block_start || '').localeCompare(b.time_block_start || ''))
 }
 
 export function getTasksForToday(): Task[] {
@@ -83,57 +44,43 @@ export function getTasksForTomorrow(): Task[] {
 
 // Get all completed tasks
 export function getCompletedTasks(): Task[] {
-  const stmt = db.prepare('SELECT * FROM tasks WHERE status = ? ORDER BY date DESC')
-  const rows = stmt.all('complete') as Record<string, unknown>[]
-  return rows.map(rowToTask)
+  const data = loadData()
+  return data.tasks
+    .filter(t => t.status === 'complete')
+    .sort((a, b) => b.date.localeCompare(a.date))
 }
 
 // Get future tasks (tasks scheduled for dates after today)
 export function getFutureTasks(): Task[] {
   const today = getTodayDate()
-  const stmt = db.prepare('SELECT * FROM tasks WHERE date > ? AND status = ? ORDER BY date, time_block_start')
-  const rows = stmt.all(today, 'pending') as Record<string, unknown>[]
-  return rows.map(rowToTask)
+  const data = loadData()
+  return data.tasks
+    .filter(t => t.date > today && t.status === 'pending')
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time_block_start || '').localeCompare(b.time_block_start || ''))
 }
 
 // Get all unique future dates with tasks
 export function getFutureTaskDates(): string[] {
   const today = getTodayDate()
-  const stmt = db.prepare('SELECT DISTINCT date FROM tasks WHERE date > ? ORDER BY date')
-  const rows = stmt.all(today) as { date: string }[]
-  return rows.map(r => r.date)
+  const data = loadData()
+  const dates = new Set(data.tasks.filter(t => t.date > today).map(t => t.date))
+  return Array.from(dates).sort()
 }
 
 // Create task for any date (allows immediate task creation)
 export function createTaskForDate(task: Omit<Task, 'id' | 'created_at' | 'status'>): Task {
-  const id = crypto.randomUUID()
-  const created_at = new Date().toISOString()
-  const status = 'pending'
-  
-  const stmt = db.prepare(`
-    INSERT INTO tasks (id, date, subject, chapter, exact_outcome, time_block_start, time_block_end, status, is_penalty_task, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `)
-  
-  stmt.run(
-    id,
-    task.date,
-    task.subject,
-    task.chapter,
-    task.exact_outcome,
-    task.time_block_start || '',
-    task.time_block_end || '',
-    status,
-    task.is_penalty_task ? 1 : 0,
-    created_at
-  )
-  
-  return {
+  const newTask: Task = {
     ...task,
-    id,
-    status,
-    created_at
+    id: crypto.randomUUID(),
+    status: 'pending',
+    created_at: new Date().toISOString()
   }
+  
+  updateData(data => {
+    data.tasks.push(newTask)
+  })
+  
+  return newTask
 }
 
 export function createTask(task: Omit<Task, 'id' | 'created_at' | 'status'>): Task | null {
@@ -145,46 +92,49 @@ export function createTask(task: Omit<Task, 'id' | 'created_at' | 'status'>): Ta
 }
 
 export function markTaskComplete(id: string): Task | null {
-  const getStmt = db.prepare('SELECT * FROM tasks WHERE id = ?')
-  const row = getStmt.get(id) as Record<string, unknown> | undefined
+  let updatedTask: Task | null = null
   
-  if (!row) {
-    return null
-  }
+  updateData(data => {
+    const task = data.tasks.find(t => t.id === id)
+    if (task && task.status === 'pending') {
+      task.status = 'complete'
+      updatedTask = task
+    }
+  })
   
-  if (row.status !== 'pending') {
-    return null
-  }
-  
-  const updateStmt = db.prepare('UPDATE tasks SET status = ? WHERE id = ?')
-  updateStmt.run('complete', id)
-  
-  return rowToTask({ ...row, status: 'complete' })
+  return updatedTask
 }
 
 export function markTaskFailed(id: string, reason: string): Task | null {
-  const getStmt = db.prepare('SELECT * FROM tasks WHERE id = ?')
-  const row = getStmt.get(id) as Record<string, unknown> | undefined
+  if (reason.length < 80) return null
   
-  if (!row || row.status !== 'pending') {
-    return null
-  }
+  let updatedTask: Task | null = null
   
-  if (reason.length < 80) {
-    return null
-  }
+  updateData(data => {
+    const task = data.tasks.find(t => t.id === id)
+    if (task && task.status === 'pending') {
+      task.status = 'failed'
+      task.penalty_reason = reason
+      updatedTask = task
+    }
+  })
   
-  const updateStmt = db.prepare('UPDATE tasks SET status = ?, penalty_reason = ? WHERE id = ?')
-  updateStmt.run('failed', reason, id)
-  
-  return rowToTask({ ...row, status: 'failed', penalty_reason: reason })
+  return updatedTask
 }
 
 // Delete task
 export function deleteTask(id: string): boolean {
-  const stmt = db.prepare('DELETE FROM tasks WHERE id = ?')
-  const result = stmt.run(id)
-  return result.changes > 0
+  let deleted = false
+  
+  updateData(data => {
+    const index = data.tasks.findIndex(t => t.id === id)
+    if (index !== -1) {
+      data.tasks.splice(index, 1)
+      deleted = true
+    }
+  })
+  
+  return deleted
 }
 
 export function calculateProgress(date: string): { total: number; completed: number; percent: number } {
@@ -198,96 +148,96 @@ export function calculateProgress(date: string): { total: number; completed: num
 
 // Video operations
 export function getAllVideos(): Video[] {
-  const stmt = db.prepare('SELECT * FROM videos ORDER BY added_date DESC')
-  const rows = stmt.all() as Record<string, unknown>[]
-  return rows.map(rowToVideo)
+  const data = loadData()
+  return data.videos.sort((a, b) => b.added_date.localeCompare(a.added_date))
 }
 
 export function createVideo(video: Omit<Video, 'id' | 'added_date'>): Video {
-  const id = crypto.randomUUID()
-  const added_date = getTodayDate()
-  
-  const stmt = db.prepare(`
-    INSERT INTO videos (id, title, youtube_url, subject, added_date)
-    VALUES (?, ?, ?, ?, ?)
-  `)
-  
-  stmt.run(id, video.title, video.youtube_url, video.subject, added_date)
-  
-  return {
+  const newVideo: Video = {
     ...video,
-    id,
-    added_date
+    id: crypto.randomUUID(),
+    added_date: getTodayDate()
   }
+  
+  updateData(data => {
+    data.videos.push(newVideo)
+  })
+  
+  return newVideo
 }
 
 // Delete video
 export function deleteVideo(id: string): boolean {
-  const stmt = db.prepare('DELETE FROM videos WHERE id = ?')
-  const result = stmt.run(id)
-  return result.changes > 0
+  let deleted = false
+  
+  updateData(data => {
+    const index = data.videos.findIndex(v => v.id === id)
+    if (index !== -1) {
+      data.videos.splice(index, 1)
+      deleted = true
+    }
+  })
+  
+  return deleted
 }
 
 // Study session operations
 export function startStudySession(subject: string): StudySession {
-  const id = crypto.randomUUID()
-  const date = getTodayDate()
-  const started_at = new Date().toISOString()
-  
-  const stmt = db.prepare(`
-    INSERT INTO study_sessions (id, date, subject, duration_minutes, started_at)
-    VALUES (?, ?, ?, 0, ?)
-  `)
-  
-  stmt.run(id, date, subject, started_at)
-  
-  return {
-    id,
-    date,
+  const session: StudySession = {
+    id: crypto.randomUUID(),
+    date: getTodayDate(),
     subject,
     duration_minutes: 0,
-    started_at,
+    started_at: new Date().toISOString(),
     ended_at: ''
   }
+  
+  updateData(data => {
+    data.studySessions.push(session)
+  })
+  
+  return session
 }
 
 export function endStudySession(id: string, durationMinutes: number): StudySession | null {
-  const getStmt = db.prepare('SELECT * FROM study_sessions WHERE id = ?')
-  const row = getStmt.get(id) as Record<string, unknown> | undefined
+  let updatedSession: StudySession | null = null
   
-  if (!row) return null
+  updateData(data => {
+    const session = data.studySessions.find(s => s.id === id)
+    if (session) {
+      session.duration_minutes = durationMinutes
+      session.ended_at = new Date().toISOString()
+      updatedSession = session
+    }
+  })
   
-  const ended_at = new Date().toISOString()
-  const updateStmt = db.prepare('UPDATE study_sessions SET duration_minutes = ?, ended_at = ? WHERE id = ?')
-  updateStmt.run(durationMinutes, ended_at, id)
-  
-  return rowToStudySession({ ...row, duration_minutes: durationMinutes, ended_at })
+  return updatedSession
 }
 
 export function getStudyStats(): StudyStats {
+  const data = loadData()
   const today = getTodayDate()
   const weekAgo = new Date()
   weekAgo.setDate(weekAgo.getDate() - 7)
   const weekAgoStr = weekAgo.toISOString().split('T')[0]
   
   // Get today's total minutes
-  const todayStmt = db.prepare('SELECT SUM(duration_minutes) as total FROM study_sessions WHERE date = ?')
-  const todayResult = todayStmt.get(today) as { total: number | null }
-  const totalMinutesToday = todayResult.total || 0
+  const totalMinutesToday = data.studySessions
+    .filter(s => s.date === today)
+    .reduce((sum, s) => sum + s.duration_minutes, 0)
   
   // Get week's total minutes
-  const weekStmt = db.prepare('SELECT SUM(duration_minutes) as total FROM study_sessions WHERE date >= ?')
-  const weekResult = weekStmt.get(weekAgoStr) as { total: number | null }
-  const totalMinutesWeek = weekResult.total || 0
+  const totalMinutesWeek = data.studySessions
+    .filter(s => s.date >= weekAgoStr)
+    .reduce((sum, s) => sum + s.duration_minutes, 0)
   
   // Calculate streak
   let streakDays = 0
   const checkDate = new Date()
   while (true) {
     const dateStr = checkDate.toISOString().split('T')[0]
-    const streakStmt = db.prepare('SELECT COUNT(*) as count FROM tasks WHERE date = ? AND status = ?')
-    const streakResult = streakStmt.get(dateStr, 'complete') as { count: number }
-    if (streakResult.count > 0) {
+    const completedTasks = data.tasks.filter(t => t.date === dateStr && t.status === 'complete')
+    if (completedTasks.length > 0) {
       streakDays++
       checkDate.setDate(checkDate.getDate() - 1)
     } else {
@@ -296,16 +246,21 @@ export function getStudyStats(): StudyStats {
   }
   
   // Most productive subject
-  const subjectStmt = db.prepare(`
-    SELECT subject, SUM(duration_minutes) as total 
-    FROM study_sessions 
-    WHERE date >= ? 
-    GROUP BY subject 
-    ORDER BY total DESC 
-    LIMIT 1
-  `)
-  const subjectResult = subjectStmt.get(weekAgoStr) as { subject: string; total: number } | undefined
-  const mostProductiveSubject = subjectResult?.subject || 'None'
+  const subjectMinutes: Record<string, number> = {}
+  data.studySessions
+    .filter(s => s.date >= weekAgoStr)
+    .forEach(s => {
+      subjectMinutes[s.subject] = (subjectMinutes[s.subject] || 0) + s.duration_minutes
+    })
+  
+  let mostProductiveSubject = 'None'
+  let maxMinutes = 0
+  for (const [subject, minutes] of Object.entries(subjectMinutes)) {
+    if (minutes > maxMinutes) {
+      maxMinutes = minutes
+      mostProductiveSubject = subject
+    }
+  }
   
   return {
     totalMinutesToday,
@@ -318,80 +273,75 @@ export function getStudyStats(): StudyStats {
 // Day end processing (would be called by cron)
 export function processDayEnd(): void {
   const today = getTodayDate()
-  const tasks = getTasksForToday()
   const tomorrow = getTomorrowDate()
   
-  // Mark all pending tasks as failed
-  const updateStmt = db.prepare('UPDATE tasks SET status = ?, penalty_reason = ? WHERE date = ? AND status = ?')
-  updateStmt.run('failed', 'Auto-failed: Day ended with task incomplete', today, 'pending')
-  
-  // Generate penalty tasks for tomorrow
-  const failedTasks = tasks.filter(t => t.status === 'failed' || t.status === 'pending')
-  
-  const insertStmt = db.prepare(`
-    INSERT INTO tasks (id, date, subject, chapter, exact_outcome, time_block_start, time_block_end, status, is_penalty_task, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?)
-  `)
-  
-  failedTasks.forEach(task => {
-    const now = new Date().toISOString()
-    // Clone the failed task
-    insertStmt.run(
-      crypto.randomUUID(),
-      tomorrow,
-      task.subject,
-      task.chapter,
-      task.exact_outcome,
-      '',
-      '',
-      now
-    )
+  updateData(data => {
+    // Get today's pending tasks
+    const pendingTasks = data.tasks.filter(t => t.date === today && t.status === 'pending')
     
-    // Add penalty task
-    insertStmt.run(
-      crypto.randomUUID(),
-      tomorrow,
-      task.subject,
-      task.chapter,
-      `PENALTY: ${task.exact_outcome} + 10 extra problems`,
-      '',
-      '',
-      now
-    )
+    // Mark all pending tasks as failed
+    pendingTasks.forEach(task => {
+      task.status = 'failed'
+      task.penalty_reason = 'Auto-failed: Day ended with task incomplete'
+    })
+    
+    // Generate penalty tasks for tomorrow
+    const failedTasks = data.tasks.filter(t => t.date === today && t.status === 'failed')
+    
+    failedTasks.forEach(task => {
+      // Clone the failed task
+      data.tasks.push({
+        id: crypto.randomUUID(),
+        date: tomorrow,
+        subject: task.subject,
+        chapter: task.chapter,
+        exact_outcome: task.exact_outcome,
+        time_block_start: '',
+        time_block_end: '',
+        status: 'pending',
+        is_penalty_task: false,
+        created_at: new Date().toISOString()
+      })
+      
+      // Add penalty task
+      data.tasks.push({
+        id: crypto.randomUUID(),
+        date: tomorrow,
+        subject: task.subject,
+        chapter: task.chapter,
+        exact_outcome: `PENALTY: ${task.exact_outcome} + 10 extra problems`,
+        time_block_start: '',
+        time_block_end: '',
+        status: 'pending',
+        is_penalty_task: true,
+        created_at: new Date().toISOString()
+      })
+    })
+    
+    // Log the day
+    const progress = calculateProgress(today)
+    data.dayLogs.push({
+      id: crypto.randomUUID(),
+      date: today,
+      total_tasks: progress.total,
+      completed_tasks: progress.completed,
+      progress_percent: progress.percent,
+      locked: progress.percent < 70
+    })
   })
-  
-  // Log the day
-  const progress = calculateProgress(today)
-  const logStmt = db.prepare(`
-    INSERT OR REPLACE INTO day_logs (id, date, total_tasks, completed_tasks, progress_percent, locked)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `)
-  logStmt.run(
-    crypto.randomUUID(),
-    today,
-    progress.total,
-    progress.completed,
-    progress.percent,
-    progress.percent < 70 ? 1 : 0
-  )
 }
 
 // Demo data for testing - adds sample tasks for today
 export function seedDemoData(): void {
   const today = getTodayDate()
+  const data = loadData()
   
   // Only seed if no tasks exist for today
-  if (getTasksForToday().length > 0) return
+  if (data.tasks.some(t => t.date === today)) return
   
-  const insertStmt = db.prepare(`
-    INSERT INTO tasks (id, date, subject, chapter, exact_outcome, time_block_start, time_block_end, status, is_penalty_task, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
-  `)
-  
-  const now = new Date().toISOString()
-  
-  const demoTasks = [
+  const demoTasks: Omit<Task, 'id' | 'created_at' | 'status'>[] = [
     {
+      date: today,
       subject: 'Chemistry',
       chapter: 'Aldehydes & Ketones',
       exact_outcome: 'Complete PYQs 1-30 from Chapter 12',
@@ -400,6 +350,7 @@ export function seedDemoData(): void {
       is_penalty_task: false
     },
     {
+      date: today,
       subject: 'Physics',
       chapter: 'Rotational Motion',
       exact_outcome: 'Solve all NCERT Examples + Back Exercises',
@@ -408,6 +359,7 @@ export function seedDemoData(): void {
       is_penalty_task: false
     },
     {
+      date: today,
       subject: 'Maths',
       chapter: 'Integration',
       exact_outcome: 'Complete definite integrals worksheet (40 problems)',
@@ -416,6 +368,7 @@ export function seedDemoData(): void {
       is_penalty_task: false
     },
     {
+      date: today,
       subject: 'Chemistry',
       chapter: 'Coordination Compounds',
       exact_outcome: 'Revise NCERT + Make formula sheet',
@@ -424,6 +377,7 @@ export function seedDemoData(): void {
       is_penalty_task: false
     },
     {
+      date: today,
       subject: 'Physics',
       chapter: 'Thermodynamics',
       exact_outcome: 'Complete HC Verma Chapter 25 - All Exercises',
@@ -433,24 +387,23 @@ export function seedDemoData(): void {
     }
   ]
   
-  demoTasks.forEach(task => {
-    insertStmt.run(
-      crypto.randomUUID(),
-      today,
-      task.subject,
-      task.chapter,
-      task.exact_outcome,
-      task.time_block_start,
-      task.time_block_end,
-      task.is_penalty_task ? 1 : 0,
-      now
-    )
+  updateData(data => {
+    demoTasks.forEach(task => {
+      data.tasks.push({
+        ...task,
+        id: crypto.randomUUID(),
+        status: 'pending',
+        created_at: new Date().toISOString()
+      })
+    })
   })
 }
 
 // Reset store (for testing) - clears all data
 export function resetStore(): void {
-  db.exec('DELETE FROM tasks')
-  db.exec('DELETE FROM day_logs')
-  db.exec('DELETE FROM study_sessions')
+  updateData(data => {
+    data.tasks = []
+    data.dayLogs = []
+    data.studySessions = []
+  })
 }

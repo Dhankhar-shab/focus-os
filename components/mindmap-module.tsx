@@ -364,7 +364,7 @@ export function MindmapModule({
         ref={moduleRef}
         data-module-id={id}
         className={cn(
-          "absolute bg-background/98 border backdrop-blur-md select-none rounded-sm",
+          "absolute bg-card/95 border border-border backdrop-blur-md select-none rounded-lg shadow-md transition-all duration-300",
           isDragging ? 'z-[60]' : 'z-10',
           isResizing ? 'z-[60]' : '',
           className
@@ -374,48 +374,46 @@ export function MindmapModule({
           top: position.y,
           width: size?.width,
           minWidth: minWidth,
-          borderColor: isDragging || isResizing ? accentColor : `${accentColor}50`,
+          borderColor: isDragging || isResizing ? accentColor : `${accentColor}30`,
           boxShadow: isDragging || isResizing 
-            ? `0 8px 32px ${accentColor}20, 0 0 0 1px ${accentColor}` 
-            : `0 2px 12px rgba(0,0,0,0.3)`,
-          transform: isDragging ? 'scale(1.01)' : 'scale(1)',
-          transition: isDragging || isResizing ? 'none' : 'box-shadow 0.2s ease, transform 0.15s ease, border-color 0.2s ease'
+            ? `var(--shadow-xl), 0 0 0 2px ${accentColor}20` 
+            : 'var(--shadow-md)',
+          transform: isDragging || isResizing ? 'scale(1.02)' : 'scale(1)',
         }}
       >
         {/* Header */}
         <div 
-          className="flex items-center gap-2 px-3 py-2 border-b cursor-grab active:cursor-grabbing"
+          className="flex items-center gap-2.5 px-4 py-3 border-b cursor-grab active:cursor-grabbing transition-colors duration-200 hover:bg-secondary/10"
           style={{ 
             borderColor: `${accentColor}20`, 
-            backgroundColor: `${accentColor}05` 
+            backgroundColor: `${accentColor}08` 
           }}
           onMouseDown={handleDragStart}
           onTouchStart={handleDragStart}
         >
-          <GripVertical className="w-3 h-3 text-muted-foreground/40 flex-shrink-0" />
+          <GripVertical className="w-3.5 h-3.5 text-muted-foreground/30 flex-shrink-0" />
           
           <button
             onClick={toggleExpanded}
-            className="flex items-center gap-2 flex-1 text-left hover:opacity-80 transition-opacity"
+            className="flex items-center gap-2 flex-1 text-left hover:opacity-70 transition-opacity"
           >
             <span 
-              className="transition-transform duration-200"
+              className="transition-transform duration-300"
               style={{ 
                 color: accentColor,
-                transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)'
               }}
             >
-              <ChevronDown className="w-3 h-3" />
+              <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${!isExpanded ? '-rotate-90' : ''}`} />
             </span>
             
             {icon && (
-              <span style={{ color: accentColor }} className="flex-shrink-0">
+              <span style={{ color: accentColor }} className="flex-shrink-0 w-4 h-4">
                 {icon}
               </span>
             )}
             
             <span 
-              className="text-[10px] tracking-[0.15em] uppercase font-medium truncate"
+              className="text-xs tracking-wider uppercase font-semibold truncate"
               style={{ color: accentColor }}
             >
               {title}
@@ -424,26 +422,25 @@ export function MindmapModule({
           
           <button
             onClick={handleReset}
-            className="p-1 text-muted-foreground/30 hover:text-foreground transition-colors flex-shrink-0"
+            className="p-1.5 text-muted-foreground/40 hover:text-muted-foreground hover:bg-secondary/30 transition-colors flex-shrink-0 rounded-sm"
             title="Reset position & size"
           >
-            <RotateCcw className="w-3 h-3" />
+            <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
         
         {/* Content */}
         <div
-          className="overflow-hidden"
+          className="overflow-hidden transition-all duration-300"
           style={{
-            maxHeight: isExpanded ? (size?.height ? `${size.height - 40}px` : '500px') : '0px',
+            maxHeight: isExpanded ? (size?.height ? `${size.height - 48}px` : '500px') : '0px',
             opacity: isExpanded ? 1 : 0,
-            transition: 'max-height 0.25s ease-out, opacity 0.2s ease'
           }}
         >
           <div 
             ref={contentRef}
-            className="p-3 overflow-auto"
-            style={{ maxHeight: size?.height ? `${size.height - 40}px` : '460px' }}
+            className="p-4 overflow-auto space-y-3"
+            style={{ maxHeight: size?.height ? `${size.height - 48}px` : '460px' }}
             onMouseEnter={handleContentMouseEnter}
             onMouseLeave={handleContentMouseLeave}
           >
@@ -454,13 +451,13 @@ export function MindmapModule({
         {/* Resize Handle */}
         {isExpanded && (
           <div
-            className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize group"
+            className="absolute bottom-0 right-0 w-5 h-5 cursor-se-resize group"
             onMouseDown={handleResizeStart}
             onTouchStart={handleResizeStart}
           >
             <div 
-              className="absolute bottom-1 right-1 w-2 h-2 border-r border-b transition-colors"
-              style={{ borderColor: `${accentColor}40` }}
+              className="absolute bottom-1.5 right-1.5 w-2.5 h-2.5 border-r-2 border-b-2 transition-colors duration-200 opacity-30 group-hover:opacity-100"
+              style={{ borderColor: accentColor }}
             />
           </div>
         )}

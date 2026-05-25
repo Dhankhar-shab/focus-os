@@ -16,9 +16,9 @@ export function TimeDisplay() {
   
   if (!time) {
     return (
-      <div className="text-center">
-        <div className="h-4 w-48 bg-secondary/50 animate-pulse mx-auto mb-2" />
-        <div className="h-12 w-40 bg-secondary/50 animate-pulse mx-auto" />
+      <div className="text-center space-y-2">
+        <div className="h-4 w-48 bg-secondary/50 animate-pulse mx-auto rounded-sm" />
+        <div className="h-12 w-40 bg-secondary/50 animate-pulse mx-auto rounded-sm" />
       </div>
     )
   }
@@ -41,11 +41,11 @@ export function TimeDisplay() {
   }
   
   return (
-    <div className="text-center">
-      <p className="text-muted-foreground text-xs tracking-[0.15em] mb-1">
+    <div className="text-center space-y-2">
+      <p className="text-muted-foreground text-xs tracking-widest font-medium">
         {formatDate(time)}
       </p>
-      <p className="text-5xl font-mono font-bold tracking-wider tabular-nums">
+      <p className="text-5xl font-mono font-bold tracking-widest text-foreground tabular-nums">
         {formatTime(time)}
       </p>
     </div>

@@ -12,46 +12,58 @@ export function ProgressBar({ percent, total, completed }: ProgressBarProps) {
   
   const getSegmentColor = (index: number) => {
     const position = index / segments
-    if (position < 0.4) return '#ff6b6b'
-    if (position < 0.7) return '#ffaa00'
-    return '#00ff88'
+    if (position < 0.4) return 'bg-destructive'
+    if (position < 0.7) return 'bg-warning'
+    return 'bg-accent'
+  }
+  
+  const getStatusColor = () => {
+    if (percent >= 100) return 'text-accent'
+    if (percent >= 70) return 'text-warning'
+    return 'text-destructive'
+  }
+  
+  const getStatusText = () => {
+    if (percent >= 100) return 'COMPLETE'
+    if (percent >= 70) return 'UNLOCKED'
+    return 'IN PROGRESS'
   }
   
   return (
-    <div className="w-full">
-      <div className="flex items-center justify-between mb-1.5">
-        <span className="text-[10px] text-muted-foreground uppercase tracking-wider">
+    <div className="w-full space-y-3">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
           Daily Progress
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">
+        <span className="font-mono text-[11px] text-muted-foreground font-medium">
           {completed}/{total}
         </span>
       </div>
       
-      <div className="flex gap-[1px] h-4 w-full bg-secondary/30 p-0.5">
+      <div className="flex gap-[2px] h-5 w-full bg-secondary/30 p-1 rounded-sm">
         {Array.from({ length: segments }).map((_, index) => (
           <div
             key={index}
-            className="flex-1 transition-opacity duration-300"
+            className={`flex-1 rounded-sm transition-all duration-300 ${
+              index < filledSegments ? getSegmentColor(index) : 'bg-muted opacity-20'
+            }`}
             style={{
-              backgroundColor: index < filledSegments ? getSegmentColor(index) : '#1a1a1a',
-              opacity: index < filledSegments ? 1 : 0.2
+              opacity: index < filledSegments ? 1 : 0.15,
             }}
           />
         ))}
       </div>
       
-      <div className="flex items-center justify-between mt-1.5">
-        <span 
-          className="text-2xl font-bold font-mono"
-          style={{ 
-            color: percent >= 100 ? '#00ff88' : percent >= 70 ? '#ffaa00' : '#ff6b6b' 
-          }}
-        >
-          {percent}%
-        </span>
-        <span className={`text-[9px] uppercase tracking-wider ${percent >= 70 ? 'text-[#00ff88]' : 'text-muted-foreground'}`}>
-          {percent >= 100 ? 'COMPLETE' : percent >= 70 ? 'UNLOCKED' : 'IN PROGRESS'}
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <span className={`text-3xl font-bold font-mono ${getStatusColor()}`}>
+            {percent}%
+          </span>
+        </div>
+        <span className={`text-[10px] uppercase tracking-wider font-semibold pb-1 ${
+          percent >= 70 ? 'text-accent' : 'text-muted-foreground'
+        }`}>
+          {getStatusText()}
         </span>
       </div>
     </div>
